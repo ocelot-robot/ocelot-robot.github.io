@@ -229,7 +229,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
           const t = config.objects[target].pos;
           const d = Math.hypot(end[0] - t[0], end[1] - t[1]) * 100;
           const r = config.objects[target] && target in INSIDE ? INSIDE[target](end, config.objects[target]) : null;
-          verdict = `${r === null ? '' : r ? '✓ Success: ' : '✗ Missed: '}the ${label(current!.object)} ended ${d.toFixed(1)} cm from the ${label(target)}'s centre. ` + verdict;
+          verdict = `${r === null ? '' : r ? '✓ Success: ' : '✗ Missed: '}the ${label(current!.object)} ended ${d.toFixed(1)} cm from the ${label(target)}'s centre.`;
         }
         phaseEl.textContent = verdict;
         const again = el('button', 'pg-btn pg-again', 'Run again');
