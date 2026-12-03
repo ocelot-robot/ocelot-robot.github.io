@@ -7,7 +7,7 @@
       "file": "pick-up-the-apple-and-put-it-in-the-patterned-bowl.json",
       "object": "apple",
       "target": "black_bowl",
-      "seed": 12,
+      "seed": 0,
       "execution": "pick-up-the-apple-and-put-it-in-the-patterned-bowl.execution.json"
     },
     {
@@ -23,7 +23,7 @@
       "file": "pick-up-the-orange-and-put-it-in-the-patterned-bowl.json",
       "object": "orange",
       "target": "black_bowl",
-      "seed": 8,
+      "seed": 6,
       "execution": "pick-up-the-orange-and-put-it-in-the-patterned-bowl.execution.json"
     },
     {
@@ -31,7 +31,7 @@
       "file": "pick-up-the-orange-and-put-it-in-the-blue-box.json",
       "object": "orange",
       "target": "blue_box",
-      "seed": 4,
+      "seed": 13,
       "execution": "pick-up-the-orange-and-put-it-in-the-blue-box.execution.json"
     },
     {
@@ -39,7 +39,7 @@
       "file": "pick-up-the-pink-block-and-put-it-in-the-patterned-bowl.json",
       "object": "pink_block",
       "target": "black_bowl",
-      "seed": 10,
+      "seed": 11,
       "execution": "pick-up-the-pink-block-and-put-it-in-the-patterned-bowl.execution.json"
     },
     {
@@ -47,7 +47,7 @@
       "file": "pick-up-the-pink-block-and-put-it-in-the-blue-box.json",
       "object": "pink_block",
       "target": "blue_box",
-      "seed": 4,
+      "seed": 1,
       "execution": "pick-up-the-pink-block-and-put-it-in-the-blue-box.execution.json"
     }
   ]
