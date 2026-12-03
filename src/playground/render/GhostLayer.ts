@@ -25,7 +25,7 @@ function ghostOf(template: THREE.Object3D, opacity: number): THREE.Group {
     const src = mesh.material as THREE.MeshPhysicalMaterial;
     const m = new THREE.Mesh(
       mesh.geometry,
-      new THREE.MeshStandardMaterial({ color: src.color ?? 0xffffff, transparent: true, opacity, depthWrite: false, roughness: 0.4 }),
+      new THREE.MeshStandardMaterial({ color: src.color ?? 0xffffff, map: src.map ?? null, transparent: true, opacity, depthWrite: false, roughness: 0.4 }),
     );
     m.position.copy(mesh.position);
     m.quaternion.copy(mesh.quaternion);
