@@ -40,7 +40,7 @@ function yawOf(q: Pose['quat']): number {
 }
 
 /** Plan joint-space segments that make the grasped object follow `poses` (object poses per knot). */
-export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[]): Execution | { error: string } {
+export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[], opts: { place?: boolean } = {}): Execution | { error: string } {
   const g = GRASPABLE[object];
   if (!g) return { error: `The browser executor has no grasp for the ${object.replace('_', ' ')}.` };
   const joints = sim.config.robot.joints.slice(0, 7);
@@ -82,8 +82,10 @@ export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[]): Ex
     }
     // Execution-side choice (not part of the prediction): lower the object a little before opening, so it is not
     // dropped from the predicted carry height (cf. the real-robot runtime's optional endpoint correction).
-    const end = ik.fk(q).p;
-    reach('Place', [end[0], end[1], Math.max(end[2] - 0.06, grasp[2] + 0.04)], CLOSED, 0.8);
+    if (opts.place ?? true) {
+      const end = ik.fk(q).p;
+      reach('Place', [end[0], end[1], Math.max(end[2] - 0.06, grasp[2] + 0.04)], CLOSED, 0.8);
+    }
     segs.push({ label: 'Release', q, grip: OPEN, dur: 0.7 });
     const last = ik.fk(q).p;
     reach('Retreat', above(last, 0.1), OPEN, 0.8);

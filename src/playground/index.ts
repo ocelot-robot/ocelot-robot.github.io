@@ -6,6 +6,9 @@ import { loadPrediction, loadPredictionIndex, pointsInWorld, provenanceLabel } f
 import * as THREE from 'three';
 import { fitTrajectory, objectPoses } from './geometry/se3';
 import { canExecute, planPickPlace, runExecution } from './exec/PickPlace';
+import { snapEndpoint } from './exec/endpointSnap';
+import type { Prediction, Vec3 } from './data/types';
+import type { RigidFit } from './geometry/se3';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -14,6 +17,19 @@ import type { Pose } from './data/types';
 /** How objects are named in the instructions (body names are internal). */
 const LABEL: Record<string, string> = { black_bowl: 'patterned bowl', blue_cup: 'mug' };
 const label = (n: string) => LABEL[n] ?? n.replace('_', ' ');
+/** Is a resting object inside the target container? (footprint in the target's frame, 1 cm margin) */
+const footprint = (kind: 'disc' | 'rect', a: number, b = 0) => (p: number[], t: Pose) => {
+  const [w, , , qz] = t.quat;
+  const yaw = 2 * Math.atan2(qz, w);
+  const dx = p[0] - t.pos[0], dy = p[1] - t.pos[1];
+  const lx = Math.cos(-yaw) * dx - Math.sin(-yaw) * dy, ly = Math.sin(-yaw) * dx + Math.cos(-yaw) * dy;
+  const inXY = kind === 'disc' ? Math.hypot(lx, ly) <= a - 0.01 : Math.abs(lx) <= a - 0.01 && Math.abs(ly) <= b - 0.01;
+  return inXY && p[2] < 0.12;
+};
+const INSIDE: Record<string, (p: number[], t: Pose) => boolean> = {
+  blue_box: footprint('rect', 0.09, 0.07), orange_plate: footprint('disc', 0.1), yellow_bowl: footprint('disc', 0.057),
+  black_bowl: footprint('disc', 0.08), white_bowl: footprint('disc', 0.085),
+};
 import './playground.css';
 
 const BASE = new URL(`${import.meta.env.BASE_URL}playground/`, window.location.href);
@@ -26,7 +42,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
 }
 
 /** Mount the interactive playground into `root` (the 16:9 viewport element). */
-export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_default'): Promise<void> {
+export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'): Promise<void> {
   const status = root.querySelector<HTMLElement>('.pg-status');
   const setStatus = (t: string) => status && (status.textContent = t);
 
@@ -89,7 +105,9 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
   root.append(panel, timeline, tooltip);
 
   let playing = false;
-  let current: { object: string; target?: string | null; poses: Pose[] } | null = null;
+  let current: { object: string; target?: string | null; poses: Pose[]; pred: Prediction; world: Vec3[][]; fits: RigidFit[] } | null = null;
+  let useSnap = true;
+  let snapLine: THREE.Line | null = null;
   let stopExec: (() => void) | null = null;
   let achieved: Line2 | null = null;
   const achievedMat = new LineMaterial({ color: 0x1f4e9e, linewidth: 4, depthTest: false, transparent: true });
@@ -129,6 +147,11 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
     const clearExecution = () => {
       stopExec?.();
       stopExec = null;
+      if (snapLine) {
+        view.scene.remove(snapLine);
+        snapLine.geometry.dispose();
+        snapLine = null;
+      }
       if (achieved) {
         view.scene.remove(achieved);
         achieved.geometry.dispose();
@@ -161,7 +184,24 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
       }
       sim.reset();
       sim.paused = false;
-      const plan = planPickPlace(sim, current.object, current.poses);
+      // Optional execution-side endpoint depth correction (the real-robot runtime's --fix-endpoint-depth).
+      let poses = current.poses;
+      let snapText = 'Endpoint correction off: executing the prediction as is.';
+      if (useSnap) {
+        const r = snapEndpoint(sim, current.pred, current.world, current.fits, current.poses, current.object);
+        if ('error' in r) snapText = `Endpoint correction not applied: ${r.error}.`;
+        else {
+          poses = r.poses;
+          snapText = `Endpoint correction: end moved ${(r.info.endShift * 100).toFixed(1)} cm along its camera ray (object bottom ${(r.info.gapBefore * 100).toFixed(1)} → ${(r.info.gapAfter * 100).toFixed(1)} cm above the surface).`;
+          const g = new THREE.BufferGeometry().setFromPoints(poses.map((p) => new THREE.Vector3(...p.pos)));
+          snapLine = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x7a3d12, dashSize: 0.012, gapSize: 0.008, depthTest: false }));
+          snapLine.computeLineDistances();
+          snapLine.renderOrder = 6;
+          view.scene.add(snapLine);
+        }
+      }
+      const snapped = poses !== current.poses;
+      const plan = planPickPlace(sim, current.object, poses, { place: !snapped });
       if ('error' in plan) {
         execInfo.textContent = `Not executable: ${plan.error}`;
         return;
@@ -172,17 +212,24 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
       const phaseEl = el('div', 'pg-exec-phase', '');
       const note = el('div', 'pg-exec-note',
         'Simplified browser execution: top-down grasp, damped least-squares IK, joint interpolation; the object is moved only by physics. The paper uses GraspGen + cuRobo.');
-      const legend = el('div', 'pg-exec-legend', '<span class="pg-key pg-key-pred"></span>predicted (ghost) <span class="pg-key pg-key-ach"></span>achieved (robot)');
-      execInfo.replaceChildren(phaseEl, legend, note);
+      const legend = el('div', 'pg-exec-legend', '<span class="pg-key pg-key-pred"></span>predicted <span class="pg-key pg-key-snap"></span>corrected <span class="pg-key pg-key-ach"></span>achieved');
+      const snapToggle = el('label', 'pg-exec-toggle', `<input type="checkbox" ${useSnap ? 'checked' : ''}> Endpoint depth correction (real-robot runtime)`);
+      (snapToggle.querySelector('input') as HTMLInputElement).onchange = (ev) => {
+        useSnap = (ev.target as HTMLInputElement).checked;
+        execute();
+      };
+      const snapEl = el('div', 'pg-exec-note', snapText);
+      execInfo.replaceChildren(phaseEl, legend, snapToggle, snapEl, note);
       stopExec = runExecution(sim, plan, current.object, (label) => (phaseEl.textContent = `${label}…`), (path) => {
         const end = path[path.length - 1];
-        const pred = current!.poses[current!.poses.length - 1].pos;
+        const pred = poses[poses.length - 1].pos;
         const gap = Math.hypot(end[0] - pred[0], end[1] - pred[1], end[2] - pred[2]) * 100;
-        let verdict = `Achieved endpoint is ${gap.toFixed(1)} cm from the predicted one.`;
+        let verdict = `Achieved endpoint is ${gap.toFixed(1)} cm from the ${snapped ? 'corrected' : 'predicted'} one.`;
         if (target && config.objects[target]) {
           const t = config.objects[target].pos;
           const d = Math.hypot(end[0] - t[0], end[1] - t[1]) * 100;
-          verdict = `The ${label(current!.object)} ended ${d.toFixed(1)} cm from the ${label(target)}'s centre. ` + verdict;
+          const r = config.objects[target] && target in INSIDE ? INSIDE[target](end, config.objects[target]) : null;
+          verdict = `${r === null ? '' : r ? '✓ Success: ' : '✗ Missed: '}the ${label(current!.object)} ended ${d.toFixed(1)} cm from the ${label(target)}'s centre. ` + verdict;
         }
         phaseEl.textContent = verdict;
         const again = el('button', 'pg-btn pg-again', 'Run again');
@@ -239,7 +286,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
         quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]],
       });
       view.ghosts.set(view.bodyGroup(b), poses);
-      current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses };
+      current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses, pred, world, fits };
       const rms = fits.map((f) => f.rms * 1000).sort((a, b2) => a - b2);
       fitInfo.textContent = `Rigid fit to ${label(objName)}: ${rms[rms.length >> 1].toFixed(1)} mm median RMS`;
       prov.textContent = provenanceLabel(pred);

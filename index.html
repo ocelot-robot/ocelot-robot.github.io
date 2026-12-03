@@ -205,9 +205,12 @@
         <div class="content">
           <p>
             A live physics simulation of a tabletop with a Franka Panda, running entirely in your browser.
-            Pick an instruction to see the 3D point tracks OCELOT predicted for this exact scene, rendered from the
-            robot's camera and precomputed with the released checkpoint. Orbit, pan and zoom, scrub the timeline, or
-            switch to the robot's observation camera. SE(3) object trajectories and robot execution are coming next.
+            Pick an instruction and step through OCELOT's pipeline on a scene seen by the robot's camera:
+            <b>1</b>&nbsp;the 3D point tracks OCELOT predicted for this exact scene (precomputed with the released
+            checkpoint), <b>2</b>&nbsp;the object's SE(3) motion fitted to them, and <b>3</b>&nbsp;a Franka Panda
+            executing that motion in live physics. Orbit, pan and zoom, scrub the timeline, or switch to the robot's
+            camera. The demos shown are ones that succeed end to end; the browser executor is a simplified stand-in
+            for the paper's GraspGen&nbsp;+&nbsp;cuRobo pipeline.
           </p>
         </div>
       </div>

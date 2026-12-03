@@ -1,7 +1,17 @@
 {
   "sceneId": "tabletop_default",
   "predictions": [
-    { "instruction": "pick up the pink block and put it in the blue box", "file": "pick-up-the-pink-block-and-put-it-in-the-blue-box.json" },
-    { "instruction": "pick up the orange and put it in the blue box", "file": "pick-up-the-orange-and-put-it-in-the-blue-box.json" }
+    {
+      "instruction": "pick up the pink block and put it in the blue box",
+      "file": "pick-up-the-pink-block-and-put-it-in-the-blue-box.json",
+      "object": "pink_block",
+      "target": "blue_box"
+    },
+    {
+      "instruction": "pick up the orange and put it in the blue box",
+      "file": "pick-up-the-orange-and-put-it-in-the-blue-box.json",
+      "object": "orange",
+      "target": "blue_box"
+    }
   ]
 }

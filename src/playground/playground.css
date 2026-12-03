@@ -297,3 +297,17 @@
   background: #1f1f24;
   color: #fff;
 }
+
+.pg-key-snap {
+  background: repeating-linear-gradient(90deg, #7a3d12 0 4px, transparent 4px 7px);
+}
+
+.pg-exec-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: #333;
+  cursor: pointer;
+}
