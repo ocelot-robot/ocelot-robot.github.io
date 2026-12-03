@@ -14,5 +14,5 @@ fetch() { # repo commit dest paths...
   echo "$repo @ $commit -> $dest"
 }
 fetch kevinzakka/mujoco_scanned_objects 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c gso \
-  models/Cole_Hardware_Mug_Classic_Blue models/Threshold_Bead_Cereal_Bowl_White models/Now_Designs_Bowl_Akita_Black
+  models/Cole_Hardware_Mug_Classic_Blue models/Cole_Hardware_Bowl_Scirocco_YellowBlue models/Now_Designs_Bowl_Akita_Black
 fetch elpis-lab/YCB_Dataset 9e8c6488a2ff673d9aa48a91492fb89423c1b106 ycb ycb/apple ycb/orange

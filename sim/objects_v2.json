@@ -7,8 +7,8 @@
       "collision": "textured_coacd_", "mass": 0.15, "xy": [0.42, 0.15], "yaw": 0 },
     { "name": "blue_cup", "source": "gso", "dir": "gso/models/Cole_Hardware_Mug_Classic_Blue", "visual": "model.obj", "texture": "texture.png",
       "collision": "model_collision_", "mass": 0.3, "xy": [0.60, 0.06], "yaw": 1.2 },
-    { "name": "white_bowl", "source": "gso", "dir": "gso/models/Threshold_Bead_Cereal_Bowl_White", "visual": "model.obj", "texture": "texture.png",
-      "collision": "model_collision_", "mass": 0.35, "xy": [0.64, -0.20], "yaw": 0 },
+    { "name": "yellow_bowl", "source": "gso", "dir": "gso/models/Cole_Hardware_Bowl_Scirocco_YellowBlue", "visual": "model.obj", "texture": "texture.png",
+      "collision": "model_collision_", "mass": 0.25, "xy": [0.63, -0.19], "yaw": 0 },
     { "name": "black_bowl", "source": "gso", "dir": "gso/models/Now_Designs_Bowl_Akita_Black", "visual": "model.obj", "texture": "texture.png",
       "collision": "model_collision_", "mass": 0.35, "xy": [0.72, 0.24], "yaw": 0 }
   ]

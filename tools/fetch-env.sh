@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CC0 assets from Poly Haven (https://polyhaven.com): studio HDRI + oak veneer PBR table texture (1k).
+# CC0 assets from Poly Haven (https://polyhaven.com): studio HDRI, oak veneer table PBR textures (1k).
 set -euo pipefail
 D="$(cd "$(dirname "$0")/.." && pwd)/public/playground"
 B=https://dl.polyhaven.org/file/ph-assets

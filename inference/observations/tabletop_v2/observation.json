@@ -1,7 +1,7 @@
 {
   "format": "ocelot-observation/1",
   "sceneId": "tabletop_v2",
-  "sceneHash": "3d4a1097927aac16fbb7a76dcf520216b5942f87172adf838ba9cb6c8a8b1775",
+  "sceneHash": "b84c2ea312316441d8f750c58725c2df2ac92e27d52ed884185829232e0b3108",
   "renderer": "three.js (headless Chromium, SwiftShader)",
   "rgb": "rgb.png",
   "depth": {
@@ -43,5 +43,5 @@
       1
     ]
   },
-  "capturedAt": "2026-12-03T04:49:23.331Z"
+  "capturedAt": "2026-12-03T05:39:20.988Z"
 }

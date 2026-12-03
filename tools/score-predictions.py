@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHAPE = {
     "apple": ("disc", 0.038, 0.075), "orange": ("disc", 0.037, 0.072), "pink_block": ("rect", 0.025, 0.025, 0.05),
     "green_block": ("rect", 0.025, 0.025, 0.05), "blue_box": ("rect", 0.09, 0.07, 0.07),
-    "orange_plate": ("disc", 0.10, 0.016), "blue_cup": ("disc", 0.065, 0.095), "white_bowl": ("disc", 0.085, 0.071),
+    "orange_plate": ("disc", 0.10, 0.016), "blue_cup": ("disc", 0.065, 0.095), "white_bowl": ("disc", 0.085, 0.071), "yellow_bowl": ("disc", 0.057, 0.062),
     "black_bowl": ("disc", 0.08, 0.075),
 }
 DEFAULT_META = {  # v1 default scene index has no metadata

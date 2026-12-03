@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -244,15 +243,8 @@ export class SceneRenderer {
     this.scene.environmentIntensity = 0.9;
     this.scene.environmentRotation.set(Math.PI / 2, 0, 0);
     this.scene.fog = null;
-    // Project the HDRI onto a ground plane at floor height so the room has a floor (z-up: rotate the y-up skybox).
-    const floorZ = -0.76;
-    const SKY_H = 1.25; // HDRI camera height above its floor: a compromise between floor scale and projection distortion
-    const sky = new GroundedSkybox(hdr, SKY_H, 30, 96);
-    sky.rotation.x = Math.PI / 2;
-    sky.position.z = floorZ + SKY_H - 0.005;
-    sky.name = 'skybox';
-    this.scene.add(sky);
-    this.scene.background = new THREE.Color('#b9b7b3');
+    // No backdrop: a neutral studio background; the HDRI only lights the scene.
+    this.scene.background = new THREE.Color('#f3f4f6');
 
     const tl = new THREE.TextureLoader();
     const tex = (f: string, srgb = false) => {
@@ -270,9 +262,9 @@ export class SceneRenderer {
         normalMap: tex('oak_veneer_01_nor_gl_1k.jpg'), roughness: 1, clearcoat: 0.15, clearcoatRoughness: 0.5,
       });
     }
-    // The physical floor stays in MuJoCo; visually it is replaced by the skybox ground, with a shadow catcher on top.
+    // The floor only catches the table's shadow.
     const floor = this.scene.getObjectByName('floor') as THREE.Mesh | undefined;
-    if (floor) floor.material = new THREE.ShadowMaterial({ opacity: 0.35 });
+    if (floor) floor.material = new THREE.ShadowMaterial({ opacity: 0.18 });
     this.renderer.toneMappingExposure = 0.95;
     this.realistic = true;
   }
