@@ -1,0 +1,35 @@
+{
+  "sceneId": "tabletop_realcam",
+  "predictions": [
+    {
+      "instruction": "pick up the apple and put it in the orange plate",
+      "file": "pick-up-the-apple-and-put-it-in-the-orange-plate.json",
+      "object": "apple",
+      "target": "orange_plate"
+    },
+    {
+      "instruction": "pick up the pink block and put it in the blue box",
+      "file": "pick-up-the-pink-block-and-put-it-in-the-blue-box.json",
+      "object": "pink_block",
+      "target": "blue_box"
+    },
+    {
+      "instruction": "pick up the orange and put it in the blue box",
+      "file": "pick-up-the-orange-and-put-it-in-the-blue-box.json",
+      "object": "orange",
+      "target": "blue_box"
+    },
+    {
+      "instruction": "pick up the green block and put it on the orange plate",
+      "file": "pick-up-the-green-block-and-put-it-on-the-orange-plate.json",
+      "object": "green_block",
+      "target": "orange_plate"
+    },
+    {
+      "instruction": "move the blue box to the left",
+      "file": "move-the-blue-box-to-the-left.json",
+      "object": "blue_box",
+      "target": null
+    }
+  ]
+}

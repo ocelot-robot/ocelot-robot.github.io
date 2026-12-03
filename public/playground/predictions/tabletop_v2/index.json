@@ -1,0 +1,53 @@
+{
+  "sceneId": "tabletop_v2",
+  "predictions": [
+    {
+      "instruction": "pick up the apple and put it in the white bowl",
+      "file": "pick-up-the-apple-and-put-it-in-the-white-bowl.json",
+      "object": "apple",
+      "target": "white_bowl"
+    },
+    {
+      "instruction": "pick up the pink block and put it in the blue box",
+      "file": "pick-up-the-pink-block-and-put-it-in-the-blue-box.json",
+      "object": "pink_block",
+      "target": "blue_box"
+    },
+    {
+      "instruction": "pick up the orange and put it in the patterned bowl",
+      "file": "pick-up-the-orange-and-put-it-in-the-patterned-bowl.json",
+      "object": "orange",
+      "target": "black_bowl"
+    },
+    {
+      "instruction": "pick up the green block and put it in the white bowl",
+      "file": "pick-up-the-green-block-and-put-it-in-the-white-bowl.json",
+      "object": "green_block",
+      "target": "white_bowl"
+    },
+    {
+      "instruction": "pick up the apple and put it in the blue box",
+      "file": "pick-up-the-apple-and-put-it-in-the-blue-box.json",
+      "object": "apple",
+      "target": "blue_box"
+    },
+    {
+      "instruction": "pick up the orange and put it in the white bowl",
+      "file": "pick-up-the-orange-and-put-it-in-the-white-bowl.json",
+      "object": "orange",
+      "target": "white_bowl"
+    },
+    {
+      "instruction": "pick up the pink block and put it in the patterned bowl",
+      "file": "pick-up-the-pink-block-and-put-it-in-the-patterned-bowl.json",
+      "object": "pink_block",
+      "target": "black_bowl"
+    },
+    {
+      "instruction": "pick up the mug and put it in the blue box",
+      "file": "pick-up-the-mug-and-put-it-in-the-blue-box.json",
+      "object": "blue_cup",
+      "target": "blue_box"
+    }
+  ]
+}
