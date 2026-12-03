@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { MujocoSim } from '../sim/MujocoSim';
 import { buildPackGeometry, type VisualPack } from './visualPack';
+import { captureObservation, type Observation } from './observation';
 
 // MuJoCo is z-up; keep the whole Three.js scene in MuJoCo world coordinates.
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -210,6 +211,12 @@ export class SceneRenderer {
     this.view = v;
     this.controls.enabled = v === 'orbit';
     this.resize();
+  }
+
+  /** Render what the robot's observation camera sees (RGB + metric depth + calibration). */
+  captureObservation(width = 640, height = 480): Observation {
+    this.sync();
+    return captureObservation(this.renderer, this.scene, this.observationCamera, width, height);
   }
 
   /** Copy body poses from MuJoCo into the scene graph. */

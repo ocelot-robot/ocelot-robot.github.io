@@ -64,6 +64,16 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
   root.append(topLeft, transport);
   root.classList.add('is-ready');
 
+  // Hook for tools/capture-observation.mjs (offline OCELOT inference on the exact rendered scene).
+  (window as unknown as { __ocelotPlayground: unknown }).__ocelotPlayground = {
+    config,
+    capture: (w?: number, h?: number) => {
+      sim.paused = true;
+      sim.reset();
+      return view.captureObservation(w, h);
+    },
+  };
+
   let last = performance.now();
   let visible = true;
   new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(root);
