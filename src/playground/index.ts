@@ -42,7 +42,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
 }
 
 /** Mount the interactive playground into `root` (the 16:9 viewport element). */
-export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'): Promise<void> {
+export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-apple-pink'): Promise<void> {
   const status = root.querySelector<HTMLElement>('.pg-status');
   const setStatus = (t: string) => status && (status.textContent = t);
 
@@ -131,11 +131,10 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
 
   const index = await loadPredictionIndex(BASE, config.id).catch(() => null);
   if (index?.predictions.length) {
-    panel.append(el('div', 'pg-panel-title', 'Instruction'));
+    panel.append(el('div', 'pg-panel-title', 'Task'));
     const list = el('div', 'pg-instructions');
     const prov = el('div', 'pg-provenance');
     const layers = el('div', 'pg-layers');
-    const fitInfo = el('div', 'pg-provenance');
     const execInfo = el('div', 'pg-exec');
     type Stage = 'tracks' | 'poses' | 'robot';
     let stage: Stage = 'tracks';
@@ -186,18 +185,11 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
       sim.paused = false;
       // Optional execution-side endpoint depth correction (the real-robot runtime's --fix-endpoint-depth).
       let poses = current.execPoses;
-      let snapText = 'Endpoint correction off: executing the prediction as is.';
       if (useSnap) {
         const r = snapEndpoint(sim, current.pred, current.world, current.fits, current.execPoses, current.object);
-        if ('error' in r) snapText = `Endpoint correction not applied: ${r.error}.`;
-        else {
+        if (!('error' in r)) {
           poses = r.poses;
-          snapText = `Endpoint correction: end moved ${(r.info.endShift * 100).toFixed(1)} cm along its camera ray (object bottom ${(r.info.gapBefore * 100).toFixed(1)} → ${(r.info.gapAfter * 100).toFixed(1)} cm above the surface).`;
-          const g = new THREE.BufferGeometry().setFromPoints(poses.map((p) => new THREE.Vector3(...p.pos)));
-          snapLine = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0x7a3d12, dashSize: 0.012, gapSize: 0.008, depthTest: false }));
-          snapLine.computeLineDistances();
-          snapLine.renderOrder = 6;
-          view.scene.add(snapLine);
+
         }
       }
       const snapped = poses !== current.execPoses;
@@ -210,16 +202,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
       const objId = sim.id('body', current.object);
       const pts: number[] = [];
       const phaseEl = el('div', 'pg-exec-phase', '');
-      const note = el('div', 'pg-exec-note',
-        'Simplified browser execution: top-down grasp, damped least-squares IK, joint interpolation; the object is moved only by physics. The paper uses GraspGen + cuRobo.');
-      const legend = el('div', 'pg-exec-legend', '<span class="pg-key pg-key-pred"></span>predicted <span class="pg-key pg-key-snap"></span>corrected <span class="pg-key pg-key-ach"></span>achieved');
-      const snapToggle = el('label', 'pg-exec-toggle', `<input type="checkbox" ${useSnap ? 'checked' : ''}> Endpoint depth correction (real-robot runtime)`);
-      (snapToggle.querySelector('input') as HTMLInputElement).onchange = (ev) => {
-        useSnap = (ev.target as HTMLInputElement).checked;
-        execute();
-      };
-      const snapEl = el('div', 'pg-exec-note', snapText);
-      execInfo.replaceChildren(phaseEl, legend, snapToggle, snapEl, note);
+      execInfo.replaceChildren(phaseEl);
       stopExec = runExecution(sim, plan, current.object, (label) => (phaseEl.textContent = `${label}…`), (path) => {
         const end = path[path.length - 1];
         const pred = poses[poses.length - 1].pos;
@@ -234,7 +217,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
         phaseEl.textContent = verdict;
         const again = el('button', 'pg-btn pg-again', 'Run again');
         again.onclick = execute;
-        execInfo.insertBefore(again, legend);
+        execInfo.append(again);
       });
       // Live trace of the achieved object path.
       const sample = () => {
@@ -265,7 +248,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
     };
     (Object.keys(stageBtns) as Stage[]).forEach((k) => (stageBtns[k].onclick = () => setStage(k)));
     layers.append(stageBtns.tracks, stageBtns.poses, stageBtns.robot);
-    panel.append(list, layers, execInfo, fitInfo, prov);
+    panel.append(list, layers, execInfo, prov);
     const select = async (i: number, btn?: HTMLButtonElement) => {
       if (stage === 'robot') setStage('tracks');
       if (btn) list.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === btn));
@@ -287,9 +270,12 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
       view.ghosts.set(view.bodyGroup(b), poses);
       current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses, execPoses, pred, world, fits };
       const rms = fits.map((f) => f.rms * 1000).sort((a, b2) => a - b2);
-      fitInfo.textContent = `Rigid fit to ${label(objName)}: ${rms[rms.length >> 1].toFixed(1)} mm median RMS`;
-      prov.textContent = provenanceLabel(pred);
-      prov.classList.toggle('is-synthetic', !pred.provenance.source.startsWith('ocelot'));
+      void rms;
+      // Only flag predictions that are NOT genuine OCELOT output (synthetic or edited).
+      const genuine = pred.provenance.source.startsWith('ocelot');
+      prov.textContent = genuine ? '' : provenanceLabel(pred);
+      prov.style.display = genuine ? 'none' : '';
+      prov.classList.toggle('is-synthetic', !genuine);
       setT(0);
       playing = true;
       playBtn.textContent = 'Pause';
