@@ -5,6 +5,15 @@ import { loadVisualPack } from './render/visualPack';
 import { loadPrediction, loadPredictionIndex, pointsInWorld, provenanceLabel } from './data/predictions';
 import * as THREE from 'three';
 import { fitTrajectory, objectPoses } from './geometry/se3';
+import { canExecute, planPickPlace, runExecution } from './exec/PickPlace';
+import { Line2 } from 'three/examples/jsm/lines/Line2.js';
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import type { Pose } from './data/types';
+
+/** How objects are named in the instructions (body names are internal). */
+const LABEL: Record<string, string> = { black_bowl: 'patterned bowl', blue_cup: 'mug' };
+const label = (n: string) => LABEL[n] ?? n.replace('_', ' ');
 import './playground.css';
 
 const BASE = new URL(`${import.meta.env.BASE_URL}playground/`, window.location.href);
@@ -80,6 +89,10 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
   root.append(panel, timeline, tooltip);
 
   let playing = false;
+  let current: { object: string; target?: string | null; poses: Pose[] } | null = null;
+  let stopExec: (() => void) | null = null;
+  let achieved: Line2 | null = null;
+  const achievedMat = new LineMaterial({ color: 0x1f4e9e, linewidth: 4, depthTest: false, transparent: true });
   const setT = (t: number) => {
     view.tracks.setTime(t);
     view.ghosts.setKnot(view.tracks.knotAt(view.tracks.t));
@@ -105,17 +118,109 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
     const prov = el('div', 'pg-provenance');
     const layers = el('div', 'pg-layers');
     const fitInfo = el('div', 'pg-provenance');
-    const toggle = (label: string, obj: THREE.Object3D) => {
-      const b = el('button', 'pg-seg is-active', label);
-      b.onclick = () => {
-        obj.visible = !obj.visible;
-        b.classList.toggle('is-active', obj.visible);
-      };
-      return b;
+    const execInfo = el('div', 'pg-exec');
+    type Stage = 'tracks' | 'poses' | 'robot';
+    let stage: Stage = 'tracks';
+    const stageBtns: Record<Stage, HTMLButtonElement> = {
+      tracks: el('button', 'pg-seg', '1 · Tracks'),
+      poses: el('button', 'pg-seg', '2 · Object poses'),
+      robot: el('button', 'pg-seg', '3 · Robot'),
     };
-    layers.append(toggle('Point tracks', view.tracks.group), toggle('Object poses (SE(3))', view.ghosts.group));
-    panel.append(list, layers, fitInfo, prov);
+    const clearExecution = () => {
+      stopExec?.();
+      stopExec = null;
+      if (achieved) {
+        view.scene.remove(achieved);
+        achieved.geometry.dispose();
+        achieved = null;
+      }
+    };
+    const setStage = (st: Stage) => {
+      stage = st;
+      (Object.keys(stageBtns) as Stage[]).forEach((k) => stageBtns[k].classList.toggle('is-active', k === st));
+      view.tracks.group.visible = st === 'tracks' || st === 'poses';
+      view.ghosts.group.visible = st !== 'tracks';
+      timeline.style.display = st === 'robot' ? 'none' : '';
+      execInfo.style.display = st === 'robot' ? '' : 'none';
+      clearExecution();
+      if (st !== 'robot') {
+        sim.reset();
+        view.sync();
+        return;
+      }
+      playing = false;
+      setT(1); // show the complete predicted motion as ghosts
+      execute();
+    };
+    const execute = () => {
+      clearExecution();
+      if (!current) return;
+      if (!canExecute(current.object)) {
+        execInfo.textContent = `The simplified browser executor has no grasp for the ${label(current.object)} yet.`;
+        return;
+      }
+      sim.reset();
+      sim.paused = false;
+      const plan = planPickPlace(sim, current.object, current.poses);
+      if ('error' in plan) {
+        execInfo.textContent = `Not executable: ${plan.error}`;
+        return;
+      }
+      const target = current.target;
+      const objId = sim.id('body', current.object);
+      const pts: number[] = [];
+      const phaseEl = el('div', 'pg-exec-phase', '');
+      const note = el('div', 'pg-exec-note',
+        'Simplified browser execution: top-down grasp, damped least-squares IK, joint interpolation; the object is moved only by physics. The paper uses GraspGen + cuRobo.');
+      const legend = el('div', 'pg-exec-legend', '<span class="pg-key pg-key-pred"></span>predicted (ghost) <span class="pg-key pg-key-ach"></span>achieved (robot)');
+      execInfo.replaceChildren(phaseEl, legend, note);
+      stopExec = runExecution(sim, plan, current.object, (label) => (phaseEl.textContent = `${label}…`), (path) => {
+        const end = path[path.length - 1];
+        const pred = current!.poses[current!.poses.length - 1].pos;
+        const gap = Math.hypot(end[0] - pred[0], end[1] - pred[1], end[2] - pred[2]) * 100;
+        let verdict = `Achieved endpoint is ${gap.toFixed(1)} cm from the predicted one.`;
+        if (target && config.objects[target]) {
+          const t = config.objects[target].pos;
+          const d = Math.hypot(end[0] - t[0], end[1] - t[1]) * 100;
+          verdict = `The ${label(current!.object)} ended ${d.toFixed(1)} cm from the ${label(target)}'s centre. ` + verdict;
+        }
+        phaseEl.textContent = verdict;
+        const again = el('button', 'pg-btn pg-again', 'Run again');
+        again.onclick = execute;
+        execInfo.insertBefore(again, legend);
+      });
+      // Live trace of the achieved object path.
+      const sample = () => {
+        if (!stopExec || stage !== 'robot') return;
+        const x = sim.data.xpos as Float64Array;
+        const p = [x[3 * objId], x[3 * objId + 1], x[3 * objId + 2]];
+        const n = pts.length;
+        if (!n || Math.hypot(p[0] - pts[n - 3], p[1] - pts[n - 2], p[2] - pts[n - 1]) > 0.004) {
+          pts.push(...p);
+          if (pts.length >= 6) {
+            const g = new LineGeometry();
+            g.setPositions(pts);
+            if (achieved) {
+              achieved.geometry.dispose();
+              achieved.geometry = g;
+            } else {
+              achieved = new Line2(g, achievedMat);
+              achieved.renderOrder = 6;
+              view.scene.add(achieved);
+            }
+            const px = view.renderer.getDrawingBufferSize(new THREE.Vector2());
+            achievedMat.resolution.set(px.x, px.y);
+          }
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    };
+    (Object.keys(stageBtns) as Stage[]).forEach((k) => (stageBtns[k].onclick = () => setStage(k)));
+    layers.append(stageBtns.tracks, stageBtns.poses, stageBtns.robot);
+    panel.append(list, layers, execInfo, fitInfo, prov);
     const select = async (i: number, btn: HTMLButtonElement) => {
+      if (stage === 'robot') setStage('tracks');
       list.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === btn));
       const pred = await loadPrediction(BASE, config.id, index.predictions[i].file);
       const world = pointsInWorld(pred);
@@ -134,8 +239,9 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
         quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]],
       });
       view.ghosts.set(view.bodyGroup(b), poses);
+      current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses };
       const rms = fits.map((f) => f.rms * 1000).sort((a, b2) => a - b2);
-      fitInfo.textContent = `Rigid fit to ${objName.replace('_', ' ')}: ${rms[rms.length >> 1].toFixed(1)} mm median RMS`;
+      fitInfo.textContent = `Rigid fit to ${label(objName)}: ${rms[rms.length >> 1].toFixed(1)} mm median RMS`;
       prov.textContent = provenanceLabel(pred);
       prov.classList.toggle('is-synthetic', !pred.provenance.source.startsWith('ocelot'));
       setT(0);
@@ -148,6 +254,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
       list.append(b);
     });
     await select(0, list.querySelector('button')!);
+    setStage('tracks');
   } else {
     root.classList.add('no-predictions');
   }

@@ -80,6 +80,10 @@ export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[]): Ex
       const t = [p[0] + offset[0], p[1] + offset[1], Math.max(p[2] + offset[2], grasp[2])];
       reach('Follow predicted object motion', t, CLOSED, 3.6 / (K - 1));
     }
+    // Execution-side choice (not part of the prediction): lower the object a little before opening, so it is not
+    // dropped from the predicted carry height (cf. the real-robot runtime's optional endpoint correction).
+    const end = ik.fk(q).p;
+    reach('Place', [end[0], end[1], Math.max(end[2] - 0.06, grasp[2] + 0.04)], CLOSED, 0.8);
     segs.push({ label: 'Release', q, grip: OPEN, dur: 0.7 });
     const last = ik.fk(q).p;
     reach('Retreat', above(last, 0.1), OPEN, 0.8);

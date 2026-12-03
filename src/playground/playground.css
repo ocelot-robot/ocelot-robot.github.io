@@ -249,3 +249,51 @@
   font-size: 0.75rem;
   padding: 0.25rem 0.6rem;
 }
+
+.pg-exec {
+  margin: 8px 4px 0;
+  font-size: 0.78rem;
+  color: #333;
+  line-height: 1.35;
+}
+
+.pg-exec-phase {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.pg-exec-note {
+  color: #777;
+  font-size: 0.7rem;
+  margin-top: 4px;
+}
+
+.pg-exec-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #555;
+  font-size: 0.72rem;
+}
+
+.pg-key {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  margin-left: 6px;
+}
+
+.pg-key-pred {
+  background: rgba(217, 72, 1, 0.45);
+}
+
+.pg-key-ach {
+  background: #1f4e9e;
+}
+
+.pg-again {
+  margin: 2px 0 6px;
+  background: #1f1f24;
+  color: #fff;
+}
