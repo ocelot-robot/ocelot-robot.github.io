@@ -2,6 +2,8 @@ import type { SceneConfig } from './data/types';
 import { MujocoSim } from './sim/MujocoSim';
 import { SceneRenderer, type ViewMode } from './render/SceneRenderer';
 import { loadVisualPack } from './render/visualPack';
+import { loadPrediction, loadPredictionIndex, pointsInWorld, provenanceLabel } from './data/predictions';
+import * as THREE from 'three';
 import './playground.css';
 
 const BASE = new URL(`${import.meta.env.BASE_URL}playground/`, window.location.href);
@@ -62,6 +64,80 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
   const topLeft = el('div', 'pg-top-left');
   topLeft.append(badge, views);
   root.append(topLeft, transport);
+
+  // ---- Predicted point tracks: instruction list, provenance, timeline, hover readout ----
+  const panel = el('div', 'pg-panel');
+  const timeline = el('div', 'pg-timeline');
+  const playBtn = el('button', 'pg-btn pg-play', 'Play');
+  const slider = el('input', 'pg-slider') as HTMLInputElement;
+  Object.assign(slider, { type: 'range', min: '0', max: '1000', value: '0' });
+  const knotLabel = el('span', 'pg-clock', '');
+  timeline.append(playBtn, slider, knotLabel);
+  const tooltip = el('div', 'pg-tooltip');
+  root.append(panel, timeline, tooltip);
+
+  let playing = false;
+  const setT = (t: number) => {
+    view.tracks.setTime(t);
+    slider.value = String(Math.round(t * 1000));
+    const n = view.tracks.numKnots;
+    knotLabel.textContent = n ? `knot ${Math.round(view.tracks.knotAt(t)) + 1} / ${n}` : '';
+  };
+  slider.oninput = () => {
+    playing = false;
+    playBtn.textContent = 'Play';
+    setT(Number(slider.value) / 1000);
+  };
+  playBtn.onclick = () => {
+    playing = !playing;
+    if (playing && view.tracks.t >= 1) setT(0);
+    playBtn.textContent = playing ? 'Pause' : 'Play';
+  };
+
+  const index = await loadPredictionIndex(BASE, config.id).catch(() => null);
+  if (index?.predictions.length) {
+    panel.append(el('div', 'pg-panel-title', 'Instruction'));
+    const list = el('div', 'pg-instructions');
+    const prov = el('div', 'pg-provenance');
+    panel.append(list, prov);
+    const select = async (i: number, btn: HTMLButtonElement) => {
+      list.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === btn));
+      const pred = await loadPrediction(BASE, config.id, index.predictions[i].file);
+      view.tracks.setTracks(pointsInWorld(pred));
+      prov.textContent = provenanceLabel(pred);
+      prov.classList.toggle('is-synthetic', !pred.provenance.source.startsWith('ocelot'));
+      setT(0);
+      playing = true;
+      playBtn.textContent = 'Pause';
+    };
+    index.predictions.forEach((p, i) => {
+      const b = el('button', 'pg-chip', p.instruction);
+      b.onclick = () => select(i, b);
+      list.append(b);
+    });
+    await select(0, list.querySelector('button')!);
+  } else {
+    root.classList.add('no-predictions');
+  }
+
+  // Hover readout on the moving track heads.
+  const ray = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  viewport.addEventListener('pointermove', (e) => {
+    const r = viewport.getBoundingClientRect();
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, view.activeCamera);
+    const hit = ray.intersectObjects(view.tracks.heads(), false)[0];
+    if (!hit) {
+      tooltip.style.opacity = '0';
+      return;
+    }
+    const i = hit.object.userData.track as number;
+    tooltip.innerHTML = `<b>Point ${i + 1}</b> · ${(view.tracks.travelled(i, view.tracks.t) * 100).toFixed(1)} cm travelled`;
+    tooltip.style.left = `${e.clientX - r.left + 14}px`;
+    tooltip.style.top = `${e.clientY - r.top + 14}px`;
+    tooltip.style.opacity = '1';
+  });
   root.classList.add('is-ready');
 
   // Hook for tools/capture-observation.mjs (offline OCELOT inference on the exact rendered scene).
@@ -81,6 +157,14 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
     const dt = (now - last) / 1000;
     last = now;
     if (visible) {
+      if (playing && view.tracks.numKnots) {
+        const t = Math.min(view.tracks.t + dt / 4, 1); // full motion in 4 s
+        setT(t);
+        if (t >= 1) {
+          playing = false;
+          playBtn.textContent = 'Replay';
+        }
+      }
       sim.advance(dt);
       view.sync();
       view.render();

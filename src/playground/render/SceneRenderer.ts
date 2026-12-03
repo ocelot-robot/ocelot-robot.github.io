@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { MujocoSim } from '../sim/MujocoSim';
 import { buildPackGeometry, type VisualPack } from './visualPack';
 import { captureObservation, type Observation } from './observation';
+import { TrackLayer } from './TrackLayer';
 
 // MuJoCo is z-up; keep the whole Three.js scene in MuJoCo world coordinates.
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -56,6 +57,7 @@ export class SceneRenderer {
   readonly observationCamera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
   view: ViewMode = 'orbit';
+  readonly tracks: TrackLayer;
 
   /** One group per MuJoCo body (index = body id), posed from data.xpos / data.xquat. */
   private bodies: THREE.Group[] = [];
@@ -96,6 +98,8 @@ export class SceneRenderer {
     this.controls.update();
 
     this.observationCamera = this.makeObservationCamera();
+    this.tracks = new TrackLayer(r);
+    this.scene.add(this.tracks.group);
 
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
@@ -207,6 +211,11 @@ export class SceneRenderer {
     return cam;
   }
 
+  /** Camera currently used for display. */
+  get activeCamera(): THREE.PerspectiveCamera {
+    return this.view === 'orbit' ? this.orbitCamera : this.observationCamera;
+  }
+
   setView(v: ViewMode): void {
     this.view = v;
     this.controls.enabled = v === 'orbit';
@@ -231,13 +240,15 @@ export class SceneRenderer {
 
   render(): void {
     if (this.view === 'orbit') this.controls.update();
-    this.renderer.render(this.scene, this.view === 'orbit' ? this.orbitCamera : this.observationCamera);
+    this.renderer.render(this.scene, this.activeCamera);
   }
 
   private resize(): void {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     this.renderer.setSize(w, h, false);
+    const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.tracks?.resize(px.x, px.y);
     for (const cam of [this.orbitCamera, this.observationCamera]) {
       cam.aspect = w / h;
       cam.updateProjectionMatrix();
