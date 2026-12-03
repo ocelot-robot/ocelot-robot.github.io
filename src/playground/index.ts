@@ -7,7 +7,7 @@ import { MujocoSim } from './sim/MujocoSim';
 import { SceneRenderer, type ViewMode } from './render/SceneRenderer';
 import { loadVisualPack } from './render/visualPack';
 import { loadPrediction, loadPredictionIndex, pointsInWorld, provenanceLabel } from './data/predictions';
-import { fitTrajectoryRansac, objectPoses, type RigidFit } from './geometry/se3';
+import { fitTrajectoryRansac, objectPoses, matMul3, matToQuat, quatToMat, type RigidFit } from './geometry/se3';
 import { canExecute, planPickPlace, type Execution } from './exec/PickPlace';
 import { snapEndpoint } from './exec/endpointSnap';
 import { recordExecution, type Recording } from './exec/record';
@@ -130,7 +130,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
   root.append(topLeft, panel, timeline, tooltip);
 
   // ---- Per-task state ----
-  type Entry = { instruction: string; file: string; object?: string; target?: string | null };
+  type Entry = { instruction: string; file: string; object?: string; target?: string | null; execution?: string };
   interface Task {
     entry: Entry;
     pred: Prediction;
@@ -191,6 +191,45 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     prov.textContent = pred.provenance.source.startsWith('ocelot') ? '' : provenanceLabel(pred);
     prov.style.display = prov.textContent ? '' : 'none';
     return t;
+  };
+
+  /**
+   * Replay a recorded execution of the paper's actual pipeline (trackplan + GraspGen + cuRobo, run offline in MuJoCo
+   * on this scene): frames are MuJoCo states, so stage 3 shows exactly what that pipeline did.
+   */
+  const loadExecution = async (t: Task, file: string) => {
+    const ex = await fetch(new URL(`predictions/${config.id}/${file}`, BASE)).then((r) => r.json());
+    const fps: number = ex.fps;
+    const segs: { label: string; start: number }[] = ex.segments;
+    const qpos: Float64Array[] = ex.qpos.map((q: number[]) => Float64Array.from(q));
+    const seg = qpos.map((_, i) => {
+      let k = 0;
+      while (k + 1 < segs.length && i >= segs[k + 1].start) k++;
+      return k;
+    });
+    const b = sim.id('body', t.object);
+    const x = sim.data.xpos as Float64Array;
+    const objPath = qpos.map((q) => {
+      setQpos(q);
+      return [x[3 * b], x[3 * b + 1], x[3 * b + 2]];
+    });
+    setQpos(settled);
+    const segments = segs.map((sg, k) => ({ label: sg.label, q: [], grip: 0, dur: ((segs[k + 1]?.start ?? qpos.length) - sg.start) / fps }));
+    t.plan = { segments, duration: qpos.length / fps };
+    t.rec = { fps, qpos, seg, objPath, final: objPath[objPath.length - 1] };
+    // Ghosts in stage 3: the object motion the pipeline carried (relative to the object's starting pose).
+    const M: number[][][] | undefined = ex.record?.object_motion;
+    if (M) {
+      const R0 = quatToMat(t.initial.quat), p0 = t.initial.pos;
+      t.execPoses = M.map((m) => {
+        const R = [m[0][0], m[0][1], m[0][2], m[1][0], m[1][1], m[1][2], m[2][0], m[2][1], m[2][2]];
+        const pos: Vec3 = [0, 1, 2].map((r) => R[3 * r] * p0[0] + R[3 * r + 1] * p0[1] + R[3 * r + 2] * p0[2] + m[r][3]) as Vec3;
+        return { pos, quat: matToQuat(matMul3(R, R0)) };
+      });
+    } else t.execPoses = t.rawPoses;
+    t.firstFollow = segments.findIndex((sg) => sg.label.startsWith('Follow'));
+    let acc = 0;
+    t.frameT = seg.map((si) => (acc += 1 / fps / (PHASE_SPEED[segments[si].label] ?? 1)));
   };
 
   /** Plan (endpoint correction + T_k*G carry) and simulate the execution, recording every frame. */
@@ -293,8 +332,17 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
       const si = task.rec.seg[i];
       const seg = task.plan!.segments[si];
       let knot = 0;
-      if (seg.label.startsWith('Follow')) knot = si - task.firstFollow + 1;
-      else if (si > task.firstFollow) knot = K - 1;
+      const nGhost = (task.execPoses ?? task.rawPoses).length;
+      if (seg.label.startsWith('Follow')) {
+        // one segment per knot (browser executor) or one segment for the whole carry (recorded pipeline)
+        const follows = task.plan!.segments.filter((sg) => sg.label.startsWith('Follow')).length;
+        if (follows > 1) knot = si - task.firstFollow + 1;
+        else {
+          const s0 = task.rec.seg.indexOf(si), s1 = task.rec.seg.lastIndexOf(si);
+          knot = ((i - s0) / Math.max(s1 - s0, 1)) * (nGhost - 1);
+        }
+      } else if (si > task.firstFollow) knot = nGhost - 1;
+      void K;
       view.ghosts.setKnot(knot);
       setAchieved(i + 1);
       stageLabel.textContent = `3 · Robot: ${seg.label.toLowerCase()}`;
@@ -399,7 +447,8 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     runBtn.disabled = true;
     runBtn.textContent = 'Running…';
     task = await prepare(selected);
-    simulate(task);
+    if (selected.execution) await loadExecution(task, selected.execution);
+    else simulate(task);
     setView('orbit');
     camPos.copy(view.orbitCamera.position);
     camLook.copy(view.controls.target);

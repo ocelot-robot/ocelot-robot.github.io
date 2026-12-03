@@ -56,6 +56,11 @@ FS.mkdirTree('/work/assets');
 let pandaXml = fs.readFileSync(path.join(panda, 'panda.xml'), 'utf8').replace(/<keyframe>[\s\S]*?<\/keyframe>/, '');
 const collisionMeshes = new Set([...pandaXml.matchAll(/<geom[^>]*mesh="([^"]+)"[^>]*\/>/g)].filter((m) => !m[0].includes('class="visual"')).map((m) => m[1]));
 pandaXml = pandaXml.replace(/<geom[^>]*class="visual"[^>]*\/>/g, '').replace(/<mesh file="([^"]+)\.obj"\/>/g, (t, n) => (collisionMeshes.has(n) ? t : ''));
+// Gripper force: Menagerie's actuator8 squeezes with only ~2.5 N (force = 0.0157 ctrl - 100 q - 10 qdot), far below a
+// real Franka hand (~70 N); objects slip out under carry accelerations. Scale gain and bias by 10 (same open/closed
+// widths, ~25 N squeeze). Physics only: rendering, observations and predictions are unaffected.
+pandaXml = pandaXml.replace('gainprm="0.01568627451 0 0" biasprm="0 -100 -10"', 'gainprm="0.1568627451 0 0" biasprm="0 -1000 -100"');
+if (!pandaXml.includes('biasprm="0 -1000 -100"')) throw new Error('gripper actuator not patched');
 FS.writeFile('/work/panda.xml', pandaXml);
 for (const f of fs.readdirSync(path.join(panda, 'assets'))) FS.writeFile(`/work/assets/${f}`, fs.readFileSync(path.join(panda, 'assets', f)));
 
@@ -96,6 +101,22 @@ const xml = fs.readFileSync(path.join(root, 'sim/scene_v2.xml'), 'utf8')
   .replace('<!-- OBJECT ASSETS -->', assetXml.trim()).replace('<!-- OBJECTS -->', bodyXml.trim());
 FS.writeFile('/work/scene_v2.xml', xml);
 const model = mj.MjModel.mj_loadXML('/work/scene_v2.xml');
+// Export the physics scene (MJCF + meshes) for offline pipelines that load it with Python MuJoCo.
+const exportDir = process.env.SCENE_EXPORT_DIR;
+if (exportDir) {
+  const dump = (dir) => {
+    for (const name of FS.readdir(dir)) {
+      if (name === '.' || name === '..') continue;
+      const p = `${dir}/${name}`;
+      const dst = path.join(exportDir, p.replace(/^\/work\/?/, ''));
+      if (FS.isDir(FS.stat(p).mode)) { fs.mkdirSync(dst, { recursive: true }); dump(p); }
+      else fs.writeFileSync(dst, FS.readFile(p));
+    }
+  };
+  fs.mkdirSync(exportDir, { recursive: true });
+  dump('/work');
+  console.log(`exported scene to ${exportDir}`);
+}
 mj.mj_saveModel(model, '/work/out.mjb', null);
 fs.writeFileSync(path.join(pub, 'ocelot_tabletop_v2.mjb'), FS.readFile('/work/out.mjb'));
 console.log(`v2 physics: nq=${model.nq} nbody=${model.nbody} ngeom=${model.ngeom} nmesh=${model.nmesh}`);
