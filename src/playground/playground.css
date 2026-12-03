@@ -1,0 +1,126 @@
+.pg-root {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 360px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #fafafa, #e9eaee);
+  box-shadow: 0 10px 40px rgba(20, 24, 40, 0.12), 0 1px 3px rgba(20, 24, 40, 0.08);
+  font-family: 'Google Sans', 'Noto Sans', sans-serif;
+}
+
+.pg-viewport,
+.pg-viewport canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+.pg-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  font-size: 1rem;
+  gap: 0.75rem;
+}
+
+.pg-root.is-ready .pg-status {
+  display: none;
+}
+
+.pg-launch {
+  border: none;
+  border-radius: 999px;
+  padding: 0.7rem 1.4rem;
+  background: #1f1f24;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pg-top-left {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.pg-badge,
+.pg-segmented,
+.pg-transport {
+  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+
+.pg-badge {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8rem;
+  color: #333;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22a55a;
+  box-shadow: 0 0 0 3px rgba(34, 165, 90, 0.18);
+}
+
+.pg-segmented {
+  display: flex;
+  padding: 3px;
+}
+
+.pg-seg,
+.pg-btn {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.82rem;
+  color: #444;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.pg-seg.is-active {
+  background: #1f1f24;
+  color: #fff;
+}
+
+.pg-btn:hover,
+.pg-seg:not(.is-active):hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.pg-transport {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  padding: 3px 3px 3px 0.9rem;
+  gap: 2px;
+}
+
+.pg-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  color: #666;
+  margin-right: 0.4rem;
+}

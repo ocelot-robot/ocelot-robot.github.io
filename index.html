@@ -197,7 +197,26 @@
   </div>
 </section>
 
-<!-- Interactive playground goes here (src/playground), lazy-loaded so the paper page stays fast. -->
+<section class="section playground-section" id="playground">
+  <div class="container is-max-widescreen">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Interactive Playground</h2>
+        <div class="content">
+          <p>
+            A live physics simulation of a tabletop with a Franka Panda, running entirely in your browser.
+            Orbit, pan and zoom the scene, or switch to the robot's observation camera.
+            OCELOT predictions, SE(3) object trajectories and robot execution are coming next.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!-- Lazy-loaded by src/main.ts (src/playground) so the paper page stays fast. -->
+    <div class="pg-root" id="playground-root">
+      <div class="pg-status"><button class="pg-launch" type="button">Launch the simulator</button></div>
+    </div>
+  </div>
+</section>
 
 <section class="section">
   <div class="container is-max-desktop">
