@@ -154,7 +154,8 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
   let visible = true;
   new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(root);
   const frame = (now: number) => {
-    const dt = (now - last) / 1000;
+    // rAF timestamps can precede `last` on the first frame; never step backwards.
+    const dt = Math.max(0, (now - last) / 1000);
     last = now;
     if (visible) {
       if (playing && view.tracks.numKnots) {

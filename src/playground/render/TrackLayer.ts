@@ -86,9 +86,10 @@ export class TrackLayer {
   }
 
   setTime(t: number): void {
+    t = THREE.MathUtils.clamp(Number.isFinite(t) ? t : 0, 0, 1);
     this.t = t;
     const s = this.knotAt(t);
-    const k = Math.floor(s);
+    const k = Math.min(Math.floor(s), Math.max(this.knots - 1, 0));
     const f = s - k;
     const c = timeColor(t);
     for (const tr of this.tracks) {
