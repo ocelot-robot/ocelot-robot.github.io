@@ -132,12 +132,12 @@
   font-weight: 600;
   letter-spacing: 0.03em;
   color: #363636;
-  transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+  transition: transform 1.8s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .ot-c {
   display: inline-block;
-  transition: opacity 0.6s ease, color 0.6s ease, transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+  transition: opacity 1.5s ease, color 1.2s ease, transform 1.8s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .ot-wrap.ot-lit .ot-key {

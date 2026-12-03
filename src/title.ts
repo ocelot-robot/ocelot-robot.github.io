@@ -60,17 +60,17 @@ export function mountTitle(h1: HTMLElement): void {
     const alive = () => my === token;
     for (;;) {
       wrap.className = 'ot-wrap';
-      await sleep(2600); if (!alive()) return;
+      await sleep(3400); if (!alive()) return; // phrase (includes the 1.2 s colour return)
       wrap.classList.add('ot-lit');
-      await sleep(1100); if (!alive()) return;
+      await sleep(2200); if (!alive()) return; // highlight (1.2 s) + pause
       wrap.classList.add('ot-faded');
-      await sleep(650); if (!alive()) return;
+      await sleep(1800); if (!alive()) return; // fade (1.5 s) + pause
       wrap.classList.add('ot-merged');
-      await sleep(4200); if (!alive()) return;
+      await sleep(6000); if (!alive()) return; // merge (1.8 s) + hold
       wrap.classList.remove('ot-merged');
-      await sleep(900); if (!alive()) return;
+      await sleep(2000); if (!alive()) return; // expand (1.8 s)
       wrap.classList.remove('ot-faded');
-      await sleep(900); if (!alive()) return;
+      await sleep(1900); if (!alive()) return; // fade back in (1.5 s) + pause
       wrap.classList.remove('ot-lit');
     }
   };
