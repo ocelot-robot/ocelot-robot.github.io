@@ -59,8 +59,11 @@ pandaXml = pandaXml.replace(/<geom[^>]*class="visual"[^>]*\/>/g, '').replace(/<m
 // Gripper force: Menagerie's actuator8 squeezes with only ~2.5 N (force = 0.0157 ctrl - 100 q - 10 qdot), far below a
 // real Franka hand (~70 N); objects slip out under carry accelerations. Scale gain and bias by 10 (same open/closed
 // widths, ~25 N squeeze). Physics only: rendering, observations and predictions are unaffected.
-pandaXml = pandaXml.replace('gainprm="0.01568627451 0 0" biasprm="0 -100 -10"', 'gainprm="0.1568627451 0 0" biasprm="0 -1000 -100"');
-if (!pandaXml.includes('biasprm="0 -1000 -100"')) throw new Error('gripper actuator not patched');
+// Opt-in (STRONG_GRIPPER=1, used for the offline pipeline export); the browser model keeps Menagerie's default.
+if (process.env.STRONG_GRIPPER === '1') {
+  pandaXml = pandaXml.replace('gainprm="0.01568627451 0 0" biasprm="0 -100 -10"', 'gainprm="0.1568627451 0 0" biasprm="0 -1000 -100"');
+  if (!pandaXml.includes('biasprm="0 -1000 -100"')) throw new Error('gripper actuator not patched');
+}
 FS.writeFile('/work/panda.xml', pandaXml);
 for (const f of fs.readdirSync(path.join(panda, 'assets'))) FS.writeFile(`/work/assets/${f}`, fs.readFileSync(path.join(panda, 'assets', f)));
 
