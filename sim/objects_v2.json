@@ -1,0 +1,15 @@
+{
+  "comment": "Scanned objects for scene v2. Positions are world-frame (robot base origin, table top z=0); z is filled in by the build from each mesh's lowest point. Licenses: Google Scanned Objects CC-BY 4.0 (via kevinzakka/mujoco_scanned_objects, MIT); YCB CC-BY 4.0 (via elpis-lab/YCB_Dataset, MIT).",
+  "objects": [
+    { "name": "apple", "source": "ycb", "dir": "ycb/ycb/apple", "visual": "textured.obj", "texture": "texture_map.png",
+      "collision": "textured_coacd_", "mass": 0.15, "xy": [0.44, -0.22], "yaw": 0 },
+    { "name": "orange", "source": "ycb", "dir": "ycb/ycb/orange", "visual": "textured.obj", "texture": "texture_map.png",
+      "collision": "textured_coacd_", "mass": 0.15, "xy": [0.42, 0.15], "yaw": 0 },
+    { "name": "blue_cup", "source": "gso", "dir": "gso/models/Cole_Hardware_Mug_Classic_Blue", "visual": "model.obj", "texture": "texture.png",
+      "collision": "model_collision_", "mass": 0.3, "xy": [0.60, 0.06], "yaw": 1.2 },
+    { "name": "white_bowl", "source": "gso", "dir": "gso/models/Threshold_Bead_Cereal_Bowl_White", "visual": "model.obj", "texture": "texture.png",
+      "collision": "model_collision_", "mass": 0.35, "xy": [0.64, -0.20], "yaw": 0 },
+    { "name": "black_bowl", "source": "gso", "dir": "gso/models/Now_Designs_Bowl_Akita_Black", "visual": "model.obj", "texture": "texture.png",
+      "collision": "model_collision_", "mass": 0.35, "xy": [0.72, 0.24], "yaw": 0 }
+  ]
+}

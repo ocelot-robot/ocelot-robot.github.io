@@ -23,15 +23,17 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
 
   setStatus('Loading MuJoCo physics…');
   const config: SceneConfig = await fetch(new URL(`scenes/${sceneId}.json`, BASE)).then((r) => r.json());
-  const [sim, { pack, bin }] = await Promise.all([
+  const visuals = Array.isArray(config.visual) ? config.visual : [config.visual];
+  const [sim, ...packs] = await Promise.all([
     MujocoSim.load(config, BASE.href),
-    loadVisualPack(new URL(config.visual, BASE)),
+    ...visuals.map((v) => loadVisualPack(new URL(v, BASE))),
   ]);
   setStatus('Building scene…');
 
   const viewport = el('div', 'pg-viewport');
   root.appendChild(viewport);
-  const view = new SceneRenderer(viewport, sim, pack, bin);
+  const view = new SceneRenderer(viewport, sim, packs, BASE);
+  if (config.render === 'realistic') await view.useRealisticLook();
 
   // Overlay UI: view toggle top-left, transport bottom-right.
   const badge = el('div', 'pg-badge', '<span class="pg-dot"></span> Live physics · MuJoCo WASM');

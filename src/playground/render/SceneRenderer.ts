@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { MujocoSim } from '../sim/MujocoSim';
 import { buildPackGeometry, type VisualPack } from './visualPack';
 import { captureObservation, type Observation } from './observation';
@@ -13,6 +19,21 @@ THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 const PANDA_COLLISION_GROUP = 3;
 
 export type ViewMode = 'orbit' | 'observation';
+
+/** Set a camera's projection from pinhole intrinsics K (OpenCV, row-major) for a width x height image. */
+export function applyIntrinsics(cam: THREE.PerspectiveCamera, K: number[], w: number, h: number): void {
+  const [fx, , cx, , fy, cy] = K;
+  const n = cam.near, f = cam.far;
+  cam.projectionMatrix.set(
+    (2 * fx) / w, 0, 1 - (2 * cx) / w, 0,
+    0, (2 * fy) / h, (2 * cy) / h - 1, 0,
+    0, 0, -(f + n) / (f - n), (-2 * f * n) / (f - n),
+    0, 0, -1, 0,
+  );
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(h / 2 / fy));
+  cam.aspect = w / h;
+}
 
 function material(rgba: ArrayLike<number>, opts: Partial<THREE.MeshPhysicalMaterialParameters> = {}) {
   return new THREE.MeshPhysicalMaterial({
@@ -53,6 +74,7 @@ function woodTexture(): THREE.CanvasTexture {
 
 export class SceneRenderer {
   readonly renderer: THREE.WebGLRenderer;
+  // (also satisfies ObservationSource)
   readonly scene = new THREE.Scene();
   readonly orbitCamera: THREE.PerspectiveCamera;
   readonly observationCamera: THREE.PerspectiveCamera;
@@ -67,8 +89,8 @@ export class SceneRenderer {
   constructor(
     private readonly container: HTMLElement,
     private readonly sim: MujocoSim,
-    pack: VisualPack,
-    bin: ArrayBuffer,
+    packs: { pack: VisualPack; bin: ArrayBuffer }[],
+    private readonly base: URL,
   ) {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -86,7 +108,7 @@ export class SceneRenderer {
     this.scene.fog = new THREE.Fog('#f3f4f6', 4, 9);
 
     this.addLights();
-    this.buildBodies(pack, bin);
+    this.buildBodies(packs);
 
     this.orbitCamera = new THREE.PerspectiveCamera(40, 1, 0.02, 30);
     this.orbitCamera.position.set(1.75, -1.45, 1.25);
@@ -130,7 +152,7 @@ export class SceneRenderer {
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#c9c2b8', 0.35));
   }
 
-  private buildBodies(pack: VisualPack, bin: ArrayBuffer): void {
+  private buildBodies(packs: { pack: VisualPack; bin: ArrayBuffer }[]): void {
     const { mj, model } = this.sim;
     for (let b = 0; b < model.nbody; b++) {
       const g = new THREE.Group();
@@ -181,16 +203,27 @@ export class SceneRenderer {
       this.bodies[model.geom_bodyid[i]].add(mesh);
     }
 
-    // Panda visual meshes from the decimated pack.
+    // Visual meshes from the packs: decimated Panda meshes (v1) and textured scanned objects (v2).
     const panda = new Map<string, THREE.MeshPhysicalMaterial>();
-    pack.meshes.forEach((entry, i) => {
+    const textures = new THREE.TextureLoader();
+    for (const { pack, bin } of packs) pack.meshes.forEach((entry, i) => {
       const b = this.sim.id('body', entry.body);
-      const key = entry.rgba.join(',');
-      if (!panda.has(key)) {
-        const dark = entry.rgba[0] < 0.3;
-        panda.set(key, material(entry.rgba, { roughness: dark ? 0.5 : 0.32, clearcoat: dark ? 0.1 : 0.5, clearcoatRoughness: 0.3 }));
+      let mat: THREE.Material;
+      if (entry.texture) {
+        const map = textures.load(new URL(entry.texture, this.base).href);
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.anisotropy = 8;
+        map.flipY = true;
+        mat = new THREE.MeshPhysicalMaterial({ map, roughness: 0.55, clearcoat: 0.2, clearcoatRoughness: 0.35 });
+      } else {
+        const key = entry.rgba.join(',');
+        if (!panda.has(key)) {
+          const dark = entry.rgba[0] < 0.3;
+          panda.set(key, material(entry.rgba, { roughness: dark ? 0.5 : 0.32, clearcoat: dark ? 0.1 : 0.5, clearcoatRoughness: 0.3 }));
+        }
+        mat = panda.get(key)!;
       }
-      const mesh = new THREE.Mesh(buildPackGeometry(pack, bin, i), panda.get(key));
+      const mesh = new THREE.Mesh(buildPackGeometry(pack, bin, i), mat);
       mesh.position.fromArray(entry.pos);
       mesh.quaternion.set(entry.quat[1], entry.quat[2], entry.quat[3], entry.quat[0]);
       mesh.castShadow = true;
@@ -199,8 +232,87 @@ export class SceneRenderer {
     });
   }
 
-  /** Three.js camera matching the MuJoCo observation camera (pose + vertical FOV). */
+  private composers = new Map<THREE.Camera, { composer: EffectComposer; w: number; h: number }>();
+  private realistic = false;
+
+  /** v2 look: HDRI lighting + background, PBR oak table, darker floor, ambient occlusion. */
+  async useRealisticLook(): Promise<void> {
+    const hdr = await new HDRLoader().loadAsync(new URL('env/poly_haven_studio_1k.hdr', this.base).href);
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    // Rotate the room so that the HDRI's z-up-less equirect maps sensibly onto our z-up world.
+    this.scene.environment = hdr;
+    this.scene.environmentIntensity = 0.9;
+    this.scene.environmentRotation.set(Math.PI / 2, 0, 0);
+    this.scene.fog = null;
+    // Project the HDRI onto a ground plane at floor height so the room has a floor (z-up: rotate the y-up skybox).
+    const floorZ = -0.76;
+    const SKY_H = 1.25; // HDRI camera height above its floor: a compromise between floor scale and projection distortion
+    const sky = new GroundedSkybox(hdr, SKY_H, 30, 96);
+    sky.rotation.x = Math.PI / 2;
+    sky.position.z = floorZ + SKY_H - 0.005;
+    sky.name = 'skybox';
+    this.scene.add(sky);
+    this.scene.background = new THREE.Color('#b9b7b3');
+
+    const tl = new THREE.TextureLoader();
+    const tex = (f: string, srgb = false) => {
+      const t = tl.load(new URL(`textures/${f}`, this.base).href);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(1.6, 0.9);
+      t.anisotropy = 8;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    const top = this.scene.getObjectByName('table_top') as THREE.Mesh | undefined;
+    if (top) {
+      top.material = new THREE.MeshPhysicalMaterial({
+        map: tex('oak_veneer_01_diff_1k.jpg', true), roughnessMap: tex('oak_veneer_01_rough_1k.jpg'),
+        normalMap: tex('oak_veneer_01_nor_gl_1k.jpg'), roughness: 1, clearcoat: 0.15, clearcoatRoughness: 0.5,
+      });
+    }
+    // The physical floor stays in MuJoCo; visually it is replaced by the skybox ground, with a shadow catcher on top.
+    const floor = this.scene.getObjectByName('floor') as THREE.Mesh | undefined;
+    if (floor) floor.material = new THREE.ShadowMaterial({ opacity: 0.35 });
+    this.renderer.toneMappingExposure = 0.95;
+    this.realistic = true;
+  }
+
+  private composerFor(camera: THREE.Camera): EffectComposer {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    let c = this.composers.get(camera);
+    if (!c || c.w !== size.x || c.h !== size.y) {
+      c?.composer.dispose();
+      const composer = new EffectComposer(this.renderer);
+      composer.setPixelRatio(1);
+      composer.setSize(size.x, size.y);
+      composer.addPass(new RenderPass(this.scene, camera));
+      const ao = new GTAOPass(this.scene, camera, size.x, size.y);
+      ao.updateGtaoMaterial({ radius: 0.12, distanceExponent: 1.5, thickness: 1, scale: 1.2, samples: 16 });
+      ao.blendIntensity = 0.9;
+      composer.addPass(ao);
+      composer.addPass(new OutputPass());
+      c = { composer, w: size.x, h: size.y };
+      this.composers.set(camera, c);
+    }
+    return c.composer;
+  }
+
+  /** Three.js camera for the robot's observation: an explicit calibrated camera from the scene config, else the
+   *  MuJoCo camera named `observationCamera`. */
   private makeObservationCamera(): THREE.PerspectiveCamera {
+    const obs = this.sim.config.observation;
+    if (obs) {
+      const cam = new THREE.PerspectiveCamera(50, obs.width / obs.height, 0.02, 30);
+      // Pose: OpenCV camera-to-world -> Three camera (looks down -z, +y up) = T * diag(1, -1, -1).
+      const T = obs.T_world_cam;
+      const m = new THREE.Matrix4().set(T[0], T[1], T[2], T[3], T[4], T[5], T[6], T[7], T[8], T[9], T[10], T[11], 0, 0, 0, 1);
+      m.multiply(new THREE.Matrix4().makeScale(1, -1, -1));
+      m.decompose(cam.position, cam.quaternion, new THREE.Vector3());
+      cam.userData.K = obs.K;
+      cam.userData.size = [obs.width, obs.height];
+      applyIntrinsics(cam, obs.K, obs.width, obs.height);
+      return cam;
+    }
     const { model, data } = this.sim;
     const c = this.sim.id('camera', this.sim.config.observationCamera);
     const cam = new THREE.PerspectiveCamera(model.cam_fovy[c], 4 / 3, 0.02, 30);
@@ -230,9 +342,22 @@ export class SceneRenderer {
   }
 
   /** Render what the robot's observation camera sees (RGB + metric depth + calibration). */
-  captureObservation(width = 640, height = 480): Observation {
+  captureObservation(width?: number, height?: number): Observation {
     this.sync();
-    return captureObservation(this.renderer, this.scene, this.observationCamera, width, height);
+    const size = this.observationCamera.userData.size as [number, number] | undefined;
+    return captureObservation(this, width ?? size?.[0] ?? 640, height ?? size?.[1] ?? 480);
+  }
+
+  /** Draw one frame of the display pipeline (also used for observation capture, so both look identical). */
+  drawFrame(camera: THREE.Camera): void {
+    if (this.realistic) this.composerFor(camera).render();
+    else this.renderer.render(this.scene, camera);
+  }
+
+  /** Drop cached post-processing for a temporary camera (used after observation capture). */
+  releaseCamera(camera: THREE.Camera): void {
+    this.composers.get(camera)?.composer.dispose();
+    this.composers.delete(camera);
   }
 
   /** Copy body poses from MuJoCo into the scene graph. */
@@ -247,7 +372,7 @@ export class SceneRenderer {
 
   render(): void {
     if (this.view === 'orbit') this.controls.update();
-    this.renderer.render(this.scene, this.activeCamera);
+    this.drawFrame(this.activeCamera);
   }
 
   private resize(): void {
@@ -257,6 +382,7 @@ export class SceneRenderer {
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.tracks?.resize(px.x, px.y);
     for (const cam of [this.orbitCamera, this.observationCamera]) {
+      if (cam.userData.K) continue; // calibrated camera keeps its exact intrinsics
       cam.aspect = w / h;
       cam.updateProjectionMatrix();
     }

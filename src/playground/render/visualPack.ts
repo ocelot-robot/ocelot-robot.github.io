@@ -3,8 +3,10 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 
 /** Compact visual meshes produced by tools/build-model.mjs (visual.json + visual.bin). */
 export interface VisualPack {
-  format: 'ocelot-visual-pack/1';
+  format: 'ocelot-visual-pack/1' | 'ocelot-visual-pack/2';
   positions: { byteOffset: number; count: number };
+  /** v2 only: per-vertex texture coordinates. */
+  uvs?: { byteOffset: number; count: number };
   indices: { byteOffset: number; count: number };
   meshes: {
     mesh: string;
@@ -12,6 +14,8 @@ export interface VisualPack {
     pos: number[];
     quat: number[]; // w x y z
     rgba: number[];
+    /** v2 only: texture image relative to public/playground/. */
+    texture?: string;
     vertexOffset: number;
     vertexCount: number;
     indexOffset: number;
@@ -33,6 +37,12 @@ export function buildPackGeometry(pack: VisualPack, bin: ArrayBuffer, i: number)
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos.slice(), 3));
   g.setIndex(new THREE.BufferAttribute(idx.slice(), 1));
+  if (pack.uvs) {
+    const uv = new Float32Array(bin, pack.uvs.byteOffset + m.vertexOffset * 8, m.vertexCount * 2);
+    g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(), 2));
+    g.computeVertexNormals(); // scanned meshes are smooth; keep the index (and UVs) intact
+    return g;
+  }
   const creased = toCreasedNormals(g, THREE.MathUtils.degToRad(35));
   g.dispose();
   return creased;

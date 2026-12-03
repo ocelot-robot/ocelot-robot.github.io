@@ -13,13 +13,13 @@ const outDir = path.join('inference/observations', sceneId);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 page.on('pageerror', (e) => console.error('pageerror', e));
-await page.goto(url, { waitUntil: 'networkidle' });
+await page.goto(`${url}?scene=${sceneId}`, { waitUntil: 'networkidle' });
 await page.locator('#playground-root').scrollIntoViewIfNeeded();
 await page.waitForSelector('#playground-root.is-ready', { timeout: 120000 });
 
 const obs = await page.evaluate(() => {
   const pg = window.__ocelotPlayground;
-  const o = pg.capture(640, 480);
+  const o = pg.capture();
   const c = document.createElement('canvas');
   c.width = o.width;
   c.height = o.height;
@@ -58,7 +58,7 @@ fs.writeFileSync(path.join(outDir, 'observation.json'), JSON.stringify({
 const [fx, , cx, , fy, cy] = obs.calibration.K;
 const T = obs.calibration.T_world_cam;
 const zs = [];
-for (let v = 300; v < H; v += 8) for (let u = 40; u < W - 40; u += 8) {
+for (let v = Math.floor(H * 0.6); v < H; v += 8) for (let u = 40; u < W - 40; u += 8) {
   const z = obs.depth[v * W + u];
   if (!(z > 0)) continue;
   const p = [((u + 0.5 - cx) / fx) * z, ((v + 0.5 - cy) / fy) * z, z];

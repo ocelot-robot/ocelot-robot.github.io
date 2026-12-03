@@ -21,10 +21,14 @@ export interface SceneConfig {
   id: string;
   /** MuJoCo binary model, relative to public/playground/. */
   model: string;
-  /** Visual mesh pack (visual.json + visual.bin), relative to public/playground/. */
-  visual: string;
-  /** Name of the MuJoCo camera that plays the robot's observation camera. */
+  /** Visual mesh pack(s) (*.json + *.bin), relative to public/playground/. */
+  visual: string | string[];
+  /** Name of the MuJoCo camera that plays the robot's observation camera (used when `observation` is absent). */
   observationCamera: string;
+  /** Explicit observation camera (e.g. the real robot's calibrated front camera). Overrides `observationCamera`. */
+  observation?: { width: number; height: number; K: CameraCalibration['K']; T_world_cam: number[]; source?: string };
+  /** Rendering style: 'basic' (v1 look) or 'realistic' (HDRI, PBR, scanned objects). Default 'basic'. */
+  render?: 'basic' | 'realistic';
   robot: {
     name: string;
     joints: string[];

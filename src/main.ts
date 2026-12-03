@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (started) return;
     started = true;
     import('./playground')
-      .then((m) => m.mountPlayground(root))
+      .then((m) => m.mountPlayground(root, new URLSearchParams(window.location.search).get('scene') ?? undefined))
       .catch((err) => {
         console.error(err);
         const s = root.querySelector('.pg-status');

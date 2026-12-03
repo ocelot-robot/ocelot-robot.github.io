@@ -1,7 +1,7 @@
 // Headless check: load the compiled scene, reset to the scene config, simulate, and report drift.
 import fs from 'node:fs';
 import loadMujoco from 'mujoco';
-const cfg = JSON.parse(fs.readFileSync('public/playground/scenes/tabletop_default.json', 'utf8'));
+const cfg = JSON.parse(fs.readFileSync(`public/playground/scenes/${process.env.SCENE ?? 'tabletop_default'}.json`, 'utf8'));
 const mj = await loadMujoco();
 mj.FS.writeFile('/m.mjb', fs.readFileSync('public/playground/' + cfg.model));
 const m = mj.MjModel.mj_loadBinary('/m.mjb', new mj.MjVFS());
