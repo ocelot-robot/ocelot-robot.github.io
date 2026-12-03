@@ -1,10 +1,13 @@
 import './style.css';
+import { mountTitle } from './title';
 
 declare const bulmaCarousel: {
   attach(selector: string, options: Record<string, unknown>): unknown[];
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+  const title = document.getElementById('ocelot-title');
+  if (title) mountTitle(title);
   bulmaCarousel.attach('.results-carousel', {
     slidesToScroll: 1,
     slidesToShow: 3,

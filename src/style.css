@@ -113,3 +113,45 @@
   font-weight: 500;
   vertical-align: middle;
 }
+
+/* ---- Animated title ---- */
+.ocelot-title.ot-ready {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(min(1.9rem, 3vw) * 1.75 * 1.35);
+  margin-bottom: 1.2rem !important;
+  overflow: visible;
+}
+
+.ot-wrap {
+  display: inline-block;
+  white-space: nowrap;
+  font-family: 'Google Sans', sans-serif;
+  font-size: min(1.9rem, 3vw);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #363636;
+  transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.ot-c {
+  display: inline-block;
+  transition: opacity 0.6s ease, color 0.6s ease, transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.ot-wrap.ot-lit .ot-key {
+  color: #e3182d;
+}
+
+.ot-wrap.ot-faded .ot-rest {
+  opacity: 0;
+}
+
+.ot-wrap.ot-merged {
+  transform: scale(var(--scale, 1.75));
+}
+
+.ot-wrap.ot-merged .ot-key {
+  transform: translateX(var(--dx, 0));
+}
