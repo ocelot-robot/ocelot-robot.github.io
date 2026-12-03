@@ -169,3 +169,16 @@ export function objectPoses(fits: RigidFit[], initial: Pose): Pose[] {
     return { pos: apply(R, t, initial.pos), quat: matToQuat(Rk) };
   });
 }
+
+/**
+ * Translation-only object poses for execution: the object follows the fitted motion of the predicted points'
+ * centroid (R_k c + t_k), keeping its initial orientation. Unlike applying the full fit to the object's origin, this
+ * is insensitive to noisy fitted rotations when the points sit on one side of the object.
+ */
+export function translationPoses(fits: RigidFit[], points: Vec3[][], initial: Pose): Pose[] {
+  const c = centroid(points.map((tr) => tr[0]));
+  return fits.map(({ R, t }) => {
+    const ck = apply(R, t, c);
+    return { pos: [initial.pos[0] + ck[0] - c[0], initial.pos[1] + ck[1] - c[1], initial.pos[2] + ck[2] - c[2]], quat: initial.quat };
+  });
+}

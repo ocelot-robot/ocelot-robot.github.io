@@ -5,3 +5,4 @@ dist/
 .cache/
 inference/raw/
 inference/observations/eval/
+inference/observations/pick/

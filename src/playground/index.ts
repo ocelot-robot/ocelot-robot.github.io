@@ -4,7 +4,7 @@ import { SceneRenderer, type ViewMode } from './render/SceneRenderer';
 import { loadVisualPack } from './render/visualPack';
 import { loadPrediction, loadPredictionIndex, pointsInWorld, provenanceLabel } from './data/predictions';
 import * as THREE from 'three';
-import { fitTrajectory, objectPoses } from './geometry/se3';
+import { fitTrajectory, objectPoses, translationPoses } from './geometry/se3';
 import { canExecute, planPickPlace, runExecution } from './exec/PickPlace';
 import { snapEndpoint } from './exec/endpointSnap';
 import type { Prediction, Vec3 } from './data/types';
@@ -105,7 +105,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
   root.append(panel, timeline, tooltip);
 
   let playing = false;
-  let current: { object: string; target?: string | null; poses: Pose[]; pred: Prediction; world: Vec3[][]; fits: RigidFit[] } | null = null;
+  let current: { object: string; target?: string | null; poses: Pose[]; execPoses: Pose[]; pred: Prediction; world: Vec3[][]; fits: RigidFit[] } | null = null;
   let useSnap = true;
   let snapLine: THREE.Line | null = null;
   let stopExec: (() => void) | null = null;
@@ -185,10 +185,10 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
       sim.reset();
       sim.paused = false;
       // Optional execution-side endpoint depth correction (the real-robot runtime's --fix-endpoint-depth).
-      let poses = current.poses;
+      let poses = current.execPoses;
       let snapText = 'Endpoint correction off: executing the prediction as is.';
       if (useSnap) {
-        const r = snapEndpoint(sim, current.pred, current.world, current.fits, current.poses, current.object);
+        const r = snapEndpoint(sim, current.pred, current.world, current.fits, current.execPoses, current.object);
         if ('error' in r) snapText = `Endpoint correction not applied: ${r.error}.`;
         else {
           poses = r.poses;
@@ -200,7 +200,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
           view.scene.add(snapLine);
         }
       }
-      const snapped = poses !== current.poses;
+      const snapped = poses !== current.execPoses;
       const plan = planPickPlace(sim, current.object, poses, { place: !snapped });
       if ('error' in plan) {
         execInfo.textContent = `Not executable: ${plan.error}`;
@@ -266,9 +266,9 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
     (Object.keys(stageBtns) as Stage[]).forEach((k) => (stageBtns[k].onclick = () => setStage(k)));
     layers.append(stageBtns.tracks, stageBtns.poses, stageBtns.robot);
     panel.append(list, layers, execInfo, fitInfo, prov);
-    const select = async (i: number, btn: HTMLButtonElement) => {
+    const select = async (i: number, btn?: HTMLButtonElement) => {
       if (stage === 'robot') setStage('tracks');
-      list.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === btn));
+      if (btn) list.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === btn));
       const pred = await loadPrediction(BASE, config.id, index.predictions[i].file);
       const world = pointsInWorld(pred);
       view.tracks.setTracks(world);
@@ -281,12 +281,11 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
       const b = sim.id('body', objName);
       const fits = fitTrajectory(world);
       const x = sim.data.xpos, q = sim.data.xquat;
-      const poses = objectPoses(fits, {
-        pos: [x[3 * b], x[3 * b + 1], x[3 * b + 2]],
-        quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]],
-      });
+      const initial: Pose = { pos: [x[3 * b], x[3 * b + 1], x[3 * b + 2]], quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]] };
+      const poses = objectPoses(fits, initial);
+      const execPoses = translationPoses(fits, world, initial);
       view.ghosts.set(view.bodyGroup(b), poses);
-      current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses, pred, world, fits };
+      current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses, execPoses, pred, world, fits };
       const rms = fits.map((f) => f.rms * 1000).sort((a, b2) => a - b2);
       fitInfo.textContent = `Rigid fit to ${label(objName)}: ${rms[rms.length >> 1].toFixed(1)} mm median RMS`;
       prov.textContent = provenanceLabel(pred);
@@ -295,12 +294,37 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_v2'
       playing = true;
       playBtn.textContent = 'Pause';
     };
-    index.predictions.forEach((p, i) => {
-      const b = el('button', 'pg-chip', p.instruction);
-      b.onclick = () => select(i, b);
-      list.append(b);
-    });
-    await select(0, list.querySelector('button')!);
+    type Entry = { instruction: string; file: string; object?: string; target?: string | null };
+    const entries = index.predictions as Entry[];
+    if ((index as { ui?: string }).ui === 'pick-place' && entries.every((e) => e.object && e.target)) {
+      // "Pick [object] and place it in [container]": every combination is a precomputed, verified prediction.
+      const uniq = (xs: string[]) => [...new Set(xs)];
+      const objects = uniq(entries.map((e) => e.object!));
+      const targets = uniq(entries.map((e) => e.target!));
+      const mk = (opts: string[]) => {
+        const sel = document.createElement('select');
+        sel.className = 'pg-select';
+        for (const o of opts) sel.append(new Option(label(o), o));
+        return sel;
+      };
+      const pick = mk(objects), place = mk(targets);
+      const row = el('div', 'pg-pickplace');
+      row.append(el('span', '', 'Pick the'), pick, el('span', '', 'and place it in the'), place);
+      list.replaceChildren(row);
+      const update = () => {
+        const i = entries.findIndex((e) => e.object === pick.value && e.target === place.value);
+        if (i >= 0) select(i);
+      };
+      pick.onchange = place.onchange = update;
+      update();
+    } else {
+      entries.forEach((p, i) => {
+        const b = el('button', 'pg-chip', p.instruction);
+        b.onclick = () => select(i, b);
+        list.append(b);
+      });
+      await select(0, list.querySelector('button')!);
+    }
     setStage('tracks');
   } else {
     root.classList.add('no-predictions');

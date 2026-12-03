@@ -311,3 +311,24 @@
   color: #333;
   cursor: pointer;
 }
+
+.pg-pickplace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: #333;
+  padding: 2px 4px 4px;
+}
+
+.pg-select {
+  font: inherit;
+  font-size: 0.84rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: #fff;
+  color: #1f1f24;
+  cursor: pointer;
+}

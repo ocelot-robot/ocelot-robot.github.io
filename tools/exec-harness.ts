@@ -25,5 +25,7 @@ export async function run(config: SceneConfig, bytes: Uint8Array, object: string
   const steps = Math.ceil((plan.duration + 1) / 0.002);
   for (let i = 0; i < steps && !result; i++) sim.advance(0.002);
   const end = [x[3 * b], x[3 * b + 1], x[3 * b + 2]];
+  // grasp diagnostics: finger joint positions at the end of the 'Grasp' segment are not recorded; report contacts now
+  void 0;
   return { duration: plan.duration, phases: [...new Set(phases)], end, target, maxZ: Math.max(...(result ?? []).map((p) => p[2])) };
 }

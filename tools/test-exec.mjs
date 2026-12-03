@@ -6,7 +6,7 @@ const { run } = await import('./.exec-harness.mjs');
 const scene = process.env.SCENE ?? 'tabletop_v2';
 const cfg = JSON.parse(fs.readFileSync(`public/playground/scenes/${scene}.json`));
 const bytes = new Uint8Array(fs.readFileSync(`public/playground/${cfg.model}`));
-const cases = scene === 'tabletop_v2'
+const cases = scene === 'tabletop_pick' ? [['apple', 'black_bowl'], ['apple', 'blue_box'], ['orange', 'black_bowl']] : scene === 'tabletop_v2'
   ? [['apple', 'yellow_bowl'], ['pink_block', 'blue_box'], ['orange', 'black_bowl'], ['green_block', 'yellow_bowl']]
   : [['pink_block', 'blue_box'], ['orange', 'blue_box']];
 for (const [obj, tgt] of cases) {
