@@ -101,3 +101,15 @@
   position: static;
   margin-top: 0.75rem;
 }
+
+.speed-tag {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #e8e8e8;
+  color: #555;
+  font-size: 0.75rem;
+  font-weight: 500;
+  vertical-align: middle;
+}
