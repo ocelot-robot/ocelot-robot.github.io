@@ -15,7 +15,7 @@ const inTarget = (tgt, pose, p, margin) => {
 };
 const rows = [];
 for (const dir of process.argv.slice(2)) {
-  const scene = path.basename(dir);
+  const scene = dir.includes('/predictions/') ? dir.split('/predictions/')[1].replace(/\/$/, '') : path.basename(dir);
   const cfg = JSON.parse(fs.readFileSync(`public/playground/scenes/${scene}.json`));
   const bytes = new Uint8Array(fs.readFileSync(`public/playground/${cfg.model}`));
   for (const e of JSON.parse(fs.readFileSync(`${dir}/index.json`)).predictions) {

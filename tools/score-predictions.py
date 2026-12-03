@@ -49,7 +49,7 @@ def world(T, q):
 
 for d in sys.argv[1:]:
     d = Path(d)
-    scene = d.name
+    scene = str(d).split('/predictions/')[1].rstrip('/') if '/predictions/' in str(d) else d.name
     cfg = json.loads((ROOT / f"public/playground/scenes/{scene}.json").read_text())
     objs = cfg["objects"]
     index = json.loads((d / "index.json").read_text())["predictions"]
