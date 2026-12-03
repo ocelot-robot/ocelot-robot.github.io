@@ -80,6 +80,8 @@ export class SceneRenderer {
   readonly observationCamera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
   view: ViewMode = 'orbit';
+  /** When true, the camera is driven by the cinematic director, not by OrbitControls. */
+  cinematic = false;
   readonly tracks: TrackLayer;
   readonly ghosts = new GhostLayer();
 
@@ -386,7 +388,7 @@ export class SceneRenderer {
   }
 
   render(): void {
-    if (this.view === 'orbit') this.controls.update();
+    if (this.view === 'orbit' && !this.cinematic) this.controls.update();
     this.drawFrame(this.activeCamera);
   }
 

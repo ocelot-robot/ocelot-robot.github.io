@@ -332,3 +332,41 @@
   color: #1f1f24;
   cursor: pointer;
 }
+
+.pg-run {
+  display: block;
+  width: 100%;
+  margin: 8px 0 2px;
+  padding: 0.5rem 0.9rem;
+  border: none;
+  border-radius: 10px;
+  background: #e3182d;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.pg-run:hover:not(:disabled) {
+  background: #c41226;
+}
+
+.pg-run:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pg-layers .pg-seg {
+  pointer-events: auto;
+}
+
+.pg-timeline.is-idle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pg-timeline {
+  transition: opacity 0.3s;
+}

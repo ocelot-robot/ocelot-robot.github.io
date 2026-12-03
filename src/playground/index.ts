@@ -1,18 +1,17 @@
-import type { SceneConfig } from './data/types';
+import * as THREE from 'three';
+import { Line2 } from 'three/examples/jsm/lines/Line2.js';
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import type { Pose, Prediction, SceneConfig, Vec3 } from './data/types';
 import { MujocoSim } from './sim/MujocoSim';
 import { SceneRenderer, type ViewMode } from './render/SceneRenderer';
 import { loadVisualPack } from './render/visualPack';
 import { loadPrediction, loadPredictionIndex, pointsInWorld, provenanceLabel } from './data/predictions';
-import * as THREE from 'three';
-import { fitTrajectoryRansac, objectPoses, translationPoses } from './geometry/se3';
-import { canExecute, planPickPlace, runExecution } from './exec/PickPlace';
+import { fitTrajectoryRansac, objectPoses, type RigidFit } from './geometry/se3';
+import { canExecute, planPickPlace, type Execution } from './exec/PickPlace';
 import { snapEndpoint } from './exec/endpointSnap';
-import type { Prediction, Vec3 } from './data/types';
-import type { RigidFit } from './geometry/se3';
-import { Line2 } from 'three/examples/jsm/lines/Line2.js';
-import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
-import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import type { Pose } from './data/types';
+import { recordExecution, type Recording } from './exec/record';
+import './playground.css';
 
 /** How objects are named in the instructions (body names are internal). */
 const LABEL: Record<string, string> = { black_bowl: 'patterned bowl', blue_cup: 'mug' };
@@ -30,7 +29,6 @@ const INSIDE: Record<string, (p: number[], t: Pose) => boolean> = {
   blue_box: footprint('rect', 0.09, 0.07), orange_plate: footprint('disc', 0.1), yellow_bowl: footprint('disc', 0.057),
   black_bowl: footprint('disc', 0.08), white_bowl: footprint('disc', 0.085),
 };
-import './playground.css';
 
 const BASE = new URL(`${import.meta.env.BASE_URL}playground/`, window.location.href);
 
@@ -39,6 +37,25 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
   e.className = cls;
   e.innerHTML = html;
   return e;
+}
+
+const smooth = (u: number) => u * u * (3 - 2 * u);
+const clamp01 = (u: number) => Math.min(Math.max(u, 0), 1);
+const deg = THREE.MathUtils.degToRad;
+
+// ---- Sequence timing (seconds of display time) ----
+const D_TRACKS = 7.0;
+const D_POSES = 5.0;
+/** Bullet time during the tracks stage: the motion slows to `speed` inside [from, to] of the stage. */
+const BULLET = { from: 0.4, to: 0.66, speed: 0.2 };
+/** Stage 3 playback speed per execution phase (slow motion around grasp and release). */
+const PHASE_SPEED: Record<string, number> = { Approach: 1.4, Grasp: 0.35, Place: 0.5, Release: 0.35, Retreat: 1.2, 'Return home': 1.8 };
+
+/** Track progress for stage-1 time u in [0,1], with a bullet-time slowdown. */
+function bulletWarp(u: number): number {
+  const seg = (a: number, b: number, v: number) => Math.max(0, Math.min(u, b) - a) * v;
+  const total = BULLET.from + (BULLET.to - BULLET.from) * BULLET.speed + (1 - BULLET.to);
+  return (seg(0, BULLET.from, 1) + seg(BULLET.from, BULLET.to, BULLET.speed) + seg(BULLET.to, 1, 1)) / total;
 }
 
 /** Mount the interactive playground into `root` (the 16:9 viewport element). */
@@ -60,270 +77,384 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
   const view = new SceneRenderer(viewport, sim, packs, BASE);
   if (config.render === 'realistic') await view.useRealisticLook();
 
-  // Overlay UI: view toggle top-left, transport bottom-right.
-  const badge = el('div', 'pg-badge', '<span class="pg-dot"></span> Live physics · MuJoCo WASM');
-  const views = el('div', 'pg-segmented');
-  const mkView = (v: ViewMode, label: string) => {
-    const b = el('button', 'pg-seg', label);
-    b.onclick = () => {
-      view.setView(v);
-      views.querySelectorAll('button').forEach((x) => x.classList.toggle('is-active', x === b));
-    };
-    return b;
-  };
-  const orbitBtn = mkView('orbit', 'Free view');
-  orbitBtn.classList.add('is-active');
-  views.append(orbitBtn, mkView('observation', 'Robot camera'));
-
-  const transport = el('div', 'pg-transport');
-  const pauseBtn = el('button', 'pg-btn', 'Pause');
-  pauseBtn.onclick = () => {
-    sim.paused = !sim.paused;
-    pauseBtn.textContent = sim.paused ? 'Play' : 'Pause';
-  };
-  const resetBtn = el('button', 'pg-btn', 'Reset');
-  resetBtn.onclick = () => {
-    sim.reset();
+  // Settle the scene once; this is the state every run starts from.
+  sim.reset();
+  for (let i = 0; i < 250; i++) sim.advance(sim.model.opt.timestep);
+  sim.paused = true;
+  const settled = (sim.data.qpos as Float64Array).slice();
+  const setQpos = (q: Float64Array) => {
+    (sim.data.qpos as Float64Array).set(q);
+    (sim.data.qvel as Float64Array).fill(0);
+    sim.mj.mj_forward(sim.model, sim.data);
     view.sync();
   };
-  const clock = el('span', 'pg-clock', '0.00 s');
-  transport.append(clock, pauseBtn, resetBtn);
+  setQpos(settled);
 
+  // ---- Overlay: camera toggle (top-left), task panel (top-right), timeline (bottom) ----
+  const badge = el('div', 'pg-badge', '<span class="pg-dot"></span> MuJoCo physics');
+  const views = el('div', 'pg-segmented');
+  const viewBtns: Partial<Record<ViewMode, HTMLButtonElement>> = {};
+  const setView = (v: ViewMode) => {
+    view.setView(v);
+    (Object.keys(viewBtns) as ViewMode[]).forEach((k) => viewBtns[k]!.classList.toggle('is-active', k === v));
+  };
+  let running = false; // cinematic playback in progress
+  for (const [v, text] of [['orbit', 'Free view'], ['observation', 'Robot camera']] as [ViewMode, string][]) {
+    const b = el('button', 'pg-seg', text);
+    b.onclick = () => !running && setView(v);
+    viewBtns[v] = b;
+    views.append(b);
+  }
+  viewBtns.orbit!.classList.add('is-active');
   const topLeft = el('div', 'pg-top-left');
   topLeft.append(badge, views);
-  root.append(topLeft, transport);
 
-  // ---- Predicted point tracks: instruction list, provenance, timeline, hover readout ----
   const panel = el('div', 'pg-panel');
-  const timeline = el('div', 'pg-timeline');
+  const timeline = el('div', 'pg-timeline is-idle');
   const playBtn = el('button', 'pg-btn pg-play', 'Play');
   const slider = el('input', 'pg-slider') as HTMLInputElement;
   Object.assign(slider, { type: 'range', min: '0', max: '1000', value: '0' });
-  const knotLabel = el('span', 'pg-clock', '');
-  timeline.append(playBtn, slider, knotLabel);
+  const stageLabel = el('span', 'pg-clock', '');
+  timeline.append(playBtn, slider, stageLabel);
   const tooltip = el('div', 'pg-tooltip');
-  root.append(panel, timeline, tooltip);
+  root.append(topLeft, panel, timeline, tooltip);
 
-  let playing = false;
-  let current: { object: string; target?: string | null; poses: Pose[]; execPoses: Pose[]; initial: Pose; pred: Prediction; world: Vec3[][]; fits: RigidFit[] } | null = null;
-  let useSnap = true;
-  let snapLine: THREE.Line | null = null;
-  let stopExec: (() => void) | null = null;
-  let achieved: Line2 | null = null;
+  // ---- Per-task state ----
+  type Entry = { instruction: string; file: string; object?: string; target?: string | null };
+  interface Task {
+    entry: Entry;
+    pred: Prediction;
+    world: Vec3[][];
+    object: string;
+    initial: Pose;
+    fits: RigidFit[];
+    rawPoses: Pose[];
+    execPoses: Pose[] | null;
+    plan: Execution | null;
+    rec: Recording | null;
+    error: string | null;
+    /** Display time of every recorded frame (slow motion applied). */
+    frameT: number[];
+    firstFollow: number;
+    pathCenter: THREE.Vector3;
+    pathExtent: number;
+  }
+  let task: Task | null = null;
+  let S = 0; // global sequence time
+  let runClock = 0; // cinematic clock (may run past the end while the camera settles)
+  let playing = false; // timeline playback (after the cinematic)
+  let shownRaw = true;
   const achievedMat = new LineMaterial({ color: 0x1f4e9e, linewidth: 4, depthTest: false, transparent: true });
-  const setT = (t: number) => {
-    view.tracks.setTime(t);
-    view.ghosts.setKnot(view.tracks.knotAt(view.tracks.t));
-    slider.value = String(Math.round(t * 1000));
-    const n = view.tracks.numKnots;
-    knotLabel.textContent = n ? `knot ${Math.round(view.tracks.knotAt(t)) + 1} / ${n}` : '';
-  };
-  slider.oninput = () => {
-    playing = false;
-    playBtn.textContent = 'Play';
-    setT(Number(slider.value) / 1000);
-  };
-  playBtn.onclick = () => {
-    playing = !playing;
-    if (playing && view.tracks.t >= 1) setT(0);
-    playBtn.textContent = playing ? 'Pause' : 'Play';
-  };
+  let achieved: Line2 | null = null;
+  let achievedN = 0;
+  const prov = el('div', 'pg-provenance is-synthetic');
+  prov.style.display = 'none';
+
+  const total = () => D_TRACKS + D_POSES + (task?.frameT.length ? task.frameT[task.frameT.length - 1] : 0);
 
   const index = await loadPredictionIndex(BASE, config.id).catch(() => null);
-  if (index?.predictions.length) {
+  const entries = (index?.predictions ?? []) as Entry[];
+
+  const prepare = async (entry: Entry): Promise<Task> => {
+    const pred = await loadPrediction(BASE, config.id, entry.file);
+    const world = pointsInWorld(pred);
+    setQpos(settled);
+    const c0 = [0, 1, 2].map((i) => world.reduce((a, tr) => a + tr[0][i], 0) / world.length);
+    const x = sim.data.xpos as Float64Array, q = sim.data.xquat as Float64Array;
+    const object = entry.object ?? Object.keys(config.objects).reduce((best, n) => {
+      const d = (m: string) => Math.hypot(...[0, 1, 2].map((i) => x[3 * sim.id('body', m) + i] - c0[i]));
+      return d(n) < d(best) ? n : best;
+    });
+    const b = sim.id('body', object);
+    const initial: Pose = { pos: [x[3 * b], x[3 * b + 1], x[3 * b + 2]], quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]] };
+    const { fits } = fitTrajectoryRansac(world);
+    const rawPoses = objectPoses(fits, initial);
+    const box = new THREE.Box3();
+    for (const tr of world) for (const p of tr) box.expandByPoint(new THREE.Vector3(...p));
+    const t: Task = {
+      entry, pred, world, object, initial, fits, rawPoses, execPoses: null, plan: null, rec: null, error: null,
+      frameT: [], firstFollow: 0, pathCenter: box.getCenter(new THREE.Vector3()), pathExtent: box.getSize(new THREE.Vector3()).length(),
+    };
+    view.tracks.setTracks(world);
+    view.ghosts.set(view.bodyGroup(b), rawPoses);
+    shownRaw = true;
+    prov.textContent = pred.provenance.source.startsWith('ocelot') ? '' : provenanceLabel(pred);
+    prov.style.display = prov.textContent ? '' : 'none';
+    return t;
+  };
+
+  /** Plan (endpoint correction + T_k*G carry) and simulate the execution, recording every frame. */
+  const simulate = (t: Task) => {
+    if (!canExecute(t.object)) {
+      t.error = `No grasp for the ${label(t.object)} in the browser executor.`;
+      return;
+    }
+    setQpos(settled);
+    let poses = t.rawPoses, motion = t.fits;
+    const snap = snapEndpoint(sim, t.pred, t.world, t.fits, t.rawPoses, t.object);
+    if (!('error' in snap)) [poses, motion] = [snap.poses, snap.fits];
+    const plan = planPickPlace(sim, t.object, poses, { place: poses === t.rawPoses, motion });
+    if ('error' in plan) {
+      t.error = plan.error;
+      return;
+    }
+    t.plan = plan;
+    t.execPoses = poses;
+    t.rec = recordExecution(sim, plan, t.object);
+    t.firstFollow = plan.segments.findIndex((s) => s.label.startsWith('Follow'));
+    let acc = 0;
+    const rec = t.rec;
+    t.frameT = rec.seg.map((si) => {
+      acc += 1 / rec.fps / (PHASE_SPEED[plan.segments[si].label] ?? 1);
+      return acc;
+    });
+    setQpos(settled);
+  };
+
+  // ---- Applying a sequence time S to the scene ----
+  const stageOf = (s: number) => (s < D_TRACKS ? 1 : s < D_TRACKS + D_POSES ? 2 : 3);
+  const frameAt = (s3: number) => {
+    const f = task!.frameT;
+    let lo = 0, hi = f.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (f[mid] < s3) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const setGhosts = (raw: boolean) => {
+    if (!task || raw === shownRaw) return;
+    view.ghosts.set(view.bodyGroup(sim.id('body', task.object)), raw ? task.rawPoses : task.execPoses ?? task.rawPoses);
+    shownRaw = raw;
+  };
+  const setAchieved = (n: number) => {
+    if (n === achievedN) return;
+    achievedN = n;
+    if (achieved) {
+      view.scene.remove(achieved);
+      achieved.geometry.dispose();
+      achieved = null;
+    }
+    if (!task?.rec || n < 2) return;
+    const g = new LineGeometry();
+    g.setPositions(task.rec.objPath.slice(0, n).flat());
+    achieved = new Line2(g, achievedMat);
+    achieved.renderOrder = 6;
+    const px = view.renderer.getDrawingBufferSize(new THREE.Vector2());
+    achievedMat.resolution.set(px.x, px.y);
+    view.scene.add(achieved);
+  };
+  const stageChips: HTMLButtonElement[] = [];
+  const apply = (s: number) => {
+    if (!task) return;
+    S = Math.min(Math.max(s, 0), total());
+    const st = stageOf(S);
+    stageChips.forEach((c, i) => c.classList.toggle('is-active', i + 1 === st));
+    const K = task.world[0].length;
+    if (st === 1) {
+      view.tracks.group.visible = true;
+      view.ghosts.group.visible = false;
+      view.tracks.setTime(bulletWarp(S / D_TRACKS));
+      setQpos(settled);
+      setAchieved(0);
+      stageLabel.textContent = '1 · Point tracks';
+    } else if (st === 2) {
+      const u = (S - D_TRACKS) / D_POSES;
+      view.tracks.group.visible = true;
+      view.tracks.setTime(1);
+      setGhosts(true);
+      view.ghosts.group.visible = true;
+      view.ghosts.setKnot((K - 1) * smooth(clamp01(u * 1.15)));
+      setQpos(settled);
+      setAchieved(0);
+      stageLabel.textContent = '2 · Object poses (SE(3))';
+    } else {
+      view.tracks.group.visible = false;
+      if (!task.rec) {
+        view.ghosts.group.visible = true;
+        stageLabel.textContent = task.error ?? '';
+        return;
+      }
+      setGhosts(false);
+      view.ghosts.group.visible = true;
+      const i = frameAt(S - D_TRACKS - D_POSES);
+      setQpos(task.rec.qpos[i]);
+      const si = task.rec.seg[i];
+      const seg = task.plan!.segments[si];
+      let knot = 0;
+      if (seg.label.startsWith('Follow')) knot = si - task.firstFollow + 1;
+      else if (si > task.firstFollow) knot = K - 1;
+      view.ghosts.setKnot(knot);
+      setAchieved(i + 1);
+      stageLabel.textContent = `3 · Robot: ${seg.label.toLowerCase()}`;
+    }
+    slider.value = String(Math.round((S / total()) * 1000));
+  };
+
+  // ---- Cinematic camera ----
+  const home = { pos: view.orbitCamera.position.clone(), look: view.controls.target.clone() };
+  const camPos = home.pos.clone();
+  const camLook = home.look.clone();
+  const sph = (look: THREE.Vector3, r: number, az: number, el: number) =>
+    new THREE.Vector3(look.x + r * Math.cos(el) * Math.cos(az), look.y + r * Math.cos(el) * Math.sin(az), look.z + r * Math.sin(el));
+  const AZ0 = Math.atan2(home.pos.y - home.look.y, home.pos.x - home.look.x);
+  const shot = (s: number): { pos: THREE.Vector3; look: THREE.Vector3 } => {
+    const t = task!;
+    const st = stageOf(s);
+    if (st === 1) {
+      const u = s / D_TRACKS;
+      const K = t.world[0].length;
+      const k = (K - 1) * bulletWarp(u);
+      const k0 = Math.floor(k), f = k - k0, k1 = Math.min(k0 + 1, K - 1);
+      const head = new THREE.Vector3();
+      for (const tr of t.world) head.add(new THREE.Vector3(...tr[k0]).lerp(new THREE.Vector3(...tr[k1]), f));
+      head.divideScalar(t.world.length);
+      const look = new THREE.Vector3(...t.initial.pos).lerp(head, 0.7);
+      const b = clamp01((u - BULLET.from) / (BULLET.to - BULLET.from));
+      const inBullet = Math.sin(Math.PI * b);
+      const az = AZ0 + deg(-30) + deg(35) * u + deg(80) * smooth(b);
+      return { look, pos: sph(look, 0.6 - 0.2 * inBullet, az, deg(24 + 6 * inBullet)) };
+    }
+    if (st === 2) {
+      const u = (s - D_TRACKS) / D_POSES;
+      const r = THREE.MathUtils.clamp(1.7 * t.pathExtent, 0.55, 1.1);
+      return { look: t.pathCenter.clone(), pos: sph(t.pathCenter, r, AZ0 + deg(85) + deg(40) * u, deg(34)) };
+    }
+    const s3 = s - D_TRACKS - D_POSES;
+    const end = t.frameT[t.frameT.length - 1] ?? 1;
+    const u = s3 / end;
+    if (u > 0.92) return { pos: home.pos.clone(), look: home.look.clone() }; // settle back to the overview
+    const i = t.rec ? frameAt(s3) : 0;
+    const obj = t.rec ? new THREE.Vector3(...t.rec.objPath[i]) : t.pathCenter.clone();
+    const look = obj.clone().lerp(t.pathCenter, 0.35);
+    const lab = t.plan && t.rec ? t.plan.segments[t.rec.seg[i]].label : '';
+    const close = lab === 'Grasp' || lab === 'Release' || lab === 'Place';
+    // Stay on the table's front side (away from the robot base) so the arm does not block the close-ups.
+    return { look, pos: sph(look, close ? 0.6 : 0.9, AZ0 + deg(60) - deg(40) * u, deg(close ? 34 : 30)) };
+  };
+
+  // ---- Panel ----
+  const runBtn = el('button', 'pg-run', 'Run ▶');
+  const stages = el('div', 'pg-layers');
+  ['1 · Tracks', '2 · Object poses', '3 · Robot'].forEach((text, i) => {
+    const b = el('button', 'pg-seg', text);
+    b.onclick = () => {
+      if (!task || running) return;
+      playing = false;
+      playBtn.textContent = 'Play';
+      apply([D_TRACKS * 0.999, D_TRACKS + D_POSES * 0.999, total()][i]);
+    };
+    stageChips.push(b);
+    stages.append(b);
+  });
+  const result = el('div', 'pg-exec');
+
+  const reset = () => {
+    running = false;
+    playing = false;
+    view.cinematic = false;
+    playBtn.textContent = 'Play';
+    timeline.classList.add('is-idle');
+    view.tracks.group.visible = false;
+    view.ghosts.group.visible = false;
+    setAchieved(0);
+    setQpos(settled);
+    result.textContent = '';
+    stageChips.forEach((c) => c.classList.remove('is-active'));
+    stageLabel.textContent = '';
+  };
+
+  let selected: Entry | null = null;
+  runBtn.onclick = async () => {
+    if (!selected) return;
+    reset();
+    runBtn.disabled = true;
+    runBtn.textContent = 'Running…';
+    task = await prepare(selected);
+    simulate(task);
+    setView('orbit');
+    camPos.copy(view.orbitCamera.position);
+    camLook.copy(view.controls.target);
+    view.cinematic = true;
+    running = true;
+    runClock = 0;
+    timeline.classList.remove('is-idle');
+    apply(0);
+  };
+
+  const finish = () => {
+    running = false;
+    view.cinematic = false;
+    view.controls.target.copy(camLook);
+    view.controls.update();
+    runBtn.disabled = false;
+    runBtn.textContent = 'Run again ▶';
+    playBtn.textContent = 'Replay';
+    const t = task!;
+    const tgt = t.entry.target;
+    if (t.rec && tgt && config.objects[tgt] && INSIDE[tgt]) {
+      result.textContent = INSIDE[tgt](t.rec.final, config.objects[tgt])
+        ? `✓ The ${label(t.object)} landed in the ${label(tgt)}.`
+        : `✗ The ${label(t.object)} missed the ${label(tgt)}.`;
+    } else if (t.error) result.textContent = t.error;
+  };
+
+  if (entries.length) {
     panel.append(el('div', 'pg-panel-title', 'Task'));
     const list = el('div', 'pg-instructions');
-    const prov = el('div', 'pg-provenance');
-    const layers = el('div', 'pg-layers');
-    const execInfo = el('div', 'pg-exec');
-    type Stage = 'tracks' | 'poses' | 'robot';
-    let stage: Stage = 'tracks';
-    const stageBtns: Record<Stage, HTMLButtonElement> = {
-      tracks: el('button', 'pg-seg', '1 · Tracks'),
-      poses: el('button', 'pg-seg', '2 · Object poses'),
-      robot: el('button', 'pg-seg', '3 · Robot'),
+    const choose = (e: Entry | null) => {
+      selected = e;
+      task = null;
+      reset();
+      runBtn.disabled = !selected;
+      runBtn.textContent = 'Run ▶';
     };
-    const clearExecution = () => {
-      stopExec?.();
-      stopExec = null;
-      if (snapLine) {
-        view.scene.remove(snapLine);
-        snapLine.geometry.dispose();
-        snapLine = null;
-      }
-      if (achieved) {
-        view.scene.remove(achieved);
-        achieved.geometry.dispose();
-        achieved = null;
-      }
-    };
-    const setStage = (st: Stage) => {
-      stage = st;
-      (Object.keys(stageBtns) as Stage[]).forEach((k) => stageBtns[k].classList.toggle('is-active', k === st));
-      view.tracks.group.visible = st === 'tracks' || st === 'poses';
-      view.ghosts.group.visible = st !== 'tracks';
-      timeline.style.display = st === 'robot' ? 'none' : '';
-      execInfo.style.display = st === 'robot' ? '' : 'none';
-      clearExecution();
-      if (st !== 'robot') {
-        sim.reset();
-        view.sync();
-        if (current) {
-          view.ghosts.set(view.bodyGroup(sim.id('body', current.object)), current.poses);
-          view.ghosts.setKnot(view.tracks.knotAt(view.tracks.t));
-        }
-        return;
-      }
-      playing = false;
-      setT(1); // show the complete predicted motion as ghosts
-      execute();
-    };
-    const execute = () => {
-      clearExecution();
-      if (!current) return;
-      if (!canExecute(current.object)) {
-        execInfo.textContent = `The simplified browser executor has no grasp for the ${label(current.object)} yet.`;
-        return;
-      }
-      sim.reset();
-      sim.paused = false;
-      // Optional execution-side endpoint depth correction (the real-robot runtime's --fix-endpoint-depth).
-      let poses = current.poses;
-      let motion = current.fits;
-      if (useSnap) {
-        const r = snapEndpoint(sim, current.pred, current.world, current.fits, current.poses, current.object);
-        if (!('error' in r)) {
-          poses = r.poses;
-          motion = r.fits;
-
-        }
-      }
-      const snapped = poses !== current.poses;
-      // Stage 3 ghosts show exactly the motion being executed.
-      view.ghosts.set(view.bodyGroup(sim.id('body', current.object)), objectPoses(motion, current.initial));
-      view.ghosts.setKnot(view.tracks.knotAt(1));
-      const plan = planPickPlace(sim, current.object, poses, { place: !snapped, motion });
-      if ('error' in plan) {
-        execInfo.textContent = `Not executable: ${plan.error}`;
-        return;
-      }
-      const target = current.target;
-      const objId = sim.id('body', current.object);
-      const pts: number[] = [];
-      const phaseEl = el('div', 'pg-exec-phase', '');
-      execInfo.replaceChildren(phaseEl);
-      stopExec = runExecution(sim, plan, current.object, (label) => (phaseEl.textContent = `${label}…`), (path) => {
-        const end = path[path.length - 1];
-        const pred = poses[poses.length - 1].pos;
-        const gap = Math.hypot(end[0] - pred[0], end[1] - pred[1], end[2] - pred[2]) * 100;
-        let verdict = `Achieved endpoint is ${gap.toFixed(1)} cm from the ${snapped ? 'corrected' : 'predicted'} one.`;
-        if (target && config.objects[target]) {
-          const t = config.objects[target].pos;
-          const d = Math.hypot(end[0] - t[0], end[1] - t[1]) * 100;
-          const r = config.objects[target] && target in INSIDE ? INSIDE[target](end, config.objects[target]) : null;
-          verdict = `${r === null ? '' : r ? '✓ Success: ' : '✗ Missed: '}the ${label(current!.object)} ended ${d.toFixed(1)} cm from the ${label(target)}'s centre.`;
-        }
-        phaseEl.textContent = verdict;
-        const again = el('button', 'pg-btn pg-again', 'Run again');
-        again.onclick = execute;
-        execInfo.append(again);
-      });
-      // Live trace of the achieved object path.
-      const sample = () => {
-        if (!stopExec || stage !== 'robot') return;
-        const x = sim.data.xpos as Float64Array;
-        const p = [x[3 * objId], x[3 * objId + 1], x[3 * objId + 2]];
-        const n = pts.length;
-        if (!n || Math.hypot(p[0] - pts[n - 3], p[1] - pts[n - 2], p[2] - pts[n - 1]) > 0.004) {
-          pts.push(...p);
-          if (pts.length >= 6) {
-            const g = new LineGeometry();
-            g.setPositions(pts);
-            if (achieved) {
-              achieved.geometry.dispose();
-              achieved.geometry = g;
-            } else {
-              achieved = new Line2(g, achievedMat);
-              achieved.renderOrder = 6;
-              view.scene.add(achieved);
-            }
-            const px = view.renderer.getDrawingBufferSize(new THREE.Vector2());
-            achievedMat.resolution.set(px.x, px.y);
-          }
-        }
-        requestAnimationFrame(sample);
-      };
-      requestAnimationFrame(sample);
-    };
-    (Object.keys(stageBtns) as Stage[]).forEach((k) => (stageBtns[k].onclick = () => setStage(k)));
-    layers.append(stageBtns.tracks, stageBtns.poses, stageBtns.robot);
-    panel.append(list, layers, execInfo, prov);
-    const select = async (i: number, btn?: HTMLButtonElement) => {
-      if (stage === 'robot') setStage('tracks');
-      if (btn) list.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === btn));
-      const pred = await loadPrediction(BASE, config.id, index.predictions[i].file);
-      const world = pointsInWorld(pred);
-      view.tracks.setTracks(world);
-      // Which object do the points belong to? The configured object nearest their knot-0 centroid.
-      const c0 = [0, 1, 2].map((i) => world.reduce((a, tr) => a + tr[0][i], 0) / world.length);
-      const objName = pred.object ?? Object.keys(config.objects).reduce((best, n) => {
-        const d = (m: string) => Math.hypot(...[0, 1, 2].map((i) => sim.data.xpos[3 * sim.id('body', m) + i] - c0[i]));
-        return d(n) < d(best) ? n : best;
-      });
-      const b = sim.id('body', objName);
-      const { fits } = fitTrajectoryRansac(world);
-      const x = sim.data.xpos, q = sim.data.xquat;
-      const initial: Pose = { pos: [x[3 * b], x[3 * b + 1], x[3 * b + 2]], quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]] };
-      const poses = objectPoses(fits, initial);
-      const execPoses = translationPoses(fits, world, initial);
-      view.ghosts.set(view.bodyGroup(b), poses);
-      current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses, execPoses, initial, pred, world, fits };
-      const rms = fits.map((f) => f.rms * 1000).sort((a, b2) => a - b2);
-      void rms;
-      // Only flag predictions that are NOT genuine OCELOT output (synthetic or edited).
-      const genuine = pred.provenance.source.startsWith('ocelot');
-      prov.textContent = genuine ? '' : provenanceLabel(pred);
-      prov.style.display = genuine ? 'none' : '';
-      prov.classList.toggle('is-synthetic', !genuine);
-      setT(0);
-      playing = true;
-      playBtn.textContent = 'Pause';
-    };
-    type Entry = { instruction: string; file: string; object?: string; target?: string | null };
-    const entries = index.predictions as Entry[];
     if ((index as { ui?: string }).ui === 'pick-place' && entries.every((e) => e.object && e.target)) {
-      // "Pick [object] and place it in [container]": every combination is a precomputed, verified prediction.
       const uniq = (xs: string[]) => [...new Set(xs)];
-      const objects = uniq(entries.map((e) => e.object!));
-      const targets = uniq(entries.map((e) => e.target!));
       const mk = (opts: string[]) => {
         const sel = document.createElement('select');
         sel.className = 'pg-select';
         for (const o of opts) sel.append(new Option(label(o), o));
         return sel;
       };
-      const pick = mk(objects), place = mk(targets);
+      const pick = mk(uniq(entries.map((e) => e.object!)));
+      const place = mk(uniq(entries.map((e) => e.target!)));
       const row = el('div', 'pg-pickplace');
       row.append(el('span', '', 'Pick the'), pick, el('span', '', 'and place it in the'), place);
-      list.replaceChildren(row);
-      const update = () => {
-        const i = entries.findIndex((e) => e.object === pick.value && e.target === place.value);
-        if (i >= 0) select(i);
-      };
+      list.append(row);
+      const update = () => choose(entries.find((e) => e.object === pick.value && e.target === place.value) ?? null);
       pick.onchange = place.onchange = update;
       update();
     } else {
-      entries.forEach((p, i) => {
-        const b = el('button', 'pg-chip', p.instruction);
-        b.onclick = () => select(i, b);
+      entries.forEach((e) => {
+        const b = el('button', 'pg-chip', e.instruction);
+        b.onclick = () => {
+          list.querySelectorAll('button').forEach((x) => x.classList.toggle('is-active', x === b));
+          choose(e);
+        };
         list.append(b);
       });
-      await select(0, list.querySelector('button')!);
+      (list.querySelector('button') as HTMLButtonElement).click();
     }
-    setStage('tracks');
+    panel.append(list, runBtn, stages, result, prov);
   } else {
     root.classList.add('no-predictions');
   }
+  reset();
+
+  slider.oninput = () => {
+    if (!task || running) return;
+    playing = false;
+    playBtn.textContent = 'Play';
+    apply((Number(slider.value) / 1000) * total());
+  };
+  playBtn.onclick = () => {
+    if (!task || running) return;
+    playing = !playing;
+    if (playing && S >= total() - 1e-3) apply(0);
+    playBtn.textContent = playing ? 'Pause' : 'Play';
+  };
 
   // Hover readout on the moving track heads.
   const ray = new THREE.Raycaster();
@@ -332,7 +463,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     const r = viewport.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(mouse, view.activeCamera);
-    const hit = ray.intersectObjects(view.tracks.heads(), false)[0];
+    const hit = view.tracks.group.visible ? ray.intersectObjects(view.tracks.heads(), false)[0] : undefined;
     if (!hit) {
       tooltip.style.opacity = '0';
       return;
@@ -360,24 +491,29 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
   new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(root);
   const frame = (now: number) => {
     // rAF timestamps can precede `last` on the first frame; never step backwards.
-    const dt = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(Math.max(0, (now - last) / 1000), 0.1);
     last = now;
     if (visible) {
-      if (playing && view.tracks.numKnots) {
-        const t = Math.min(view.tracks.t + dt / 4, 1); // full motion in 4 s
-        setT(t);
-        if (t >= 1) {
+      if (running && task) {
+        runClock += dt;
+        apply(Math.min(runClock, total()));
+        const target = shot(S);
+        const k = 1 - Math.exp(-dt * 2.2);
+        camPos.lerp(target.pos, k);
+        camLook.lerp(target.look, k);
+        view.orbitCamera.position.copy(camPos);
+        view.orbitCamera.lookAt(camLook);
+        if (runClock >= total() && (camPos.distanceTo(home.pos) < 0.03 || runClock >= total() + 4)) finish();
+      } else if (playing && task) {
+        apply(S + dt);
+        if (S >= total()) {
           playing = false;
           playBtn.textContent = 'Replay';
         }
       }
-      sim.advance(dt);
-      view.sync();
       view.render();
-      clock.textContent = `${sim.time.toFixed(2)} s`;
     }
     requestAnimationFrame(frame);
   };
-  view.sync();
   requestAnimationFrame(frame);
 }
