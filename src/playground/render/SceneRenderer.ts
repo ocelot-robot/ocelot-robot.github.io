@@ -5,6 +5,7 @@ import type { MujocoSim } from '../sim/MujocoSim';
 import { buildPackGeometry, type VisualPack } from './visualPack';
 import { captureObservation, type Observation } from './observation';
 import { TrackLayer } from './TrackLayer';
+import { GhostLayer } from './GhostLayer';
 
 // MuJoCo is z-up; keep the whole Three.js scene in MuJoCo world coordinates.
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -58,6 +59,7 @@ export class SceneRenderer {
   readonly controls: OrbitControls;
   view: ViewMode = 'orbit';
   readonly tracks: TrackLayer;
+  readonly ghosts = new GhostLayer();
 
   /** One group per MuJoCo body (index = body id), posed from data.xpos / data.xquat. */
   private bodies: THREE.Group[] = [];
@@ -99,7 +101,7 @@ export class SceneRenderer {
 
     this.observationCamera = this.makeObservationCamera();
     this.tracks = new TrackLayer(r);
-    this.scene.add(this.tracks.group);
+    this.scene.add(this.tracks.group, this.ghosts.group);
 
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
@@ -209,6 +211,11 @@ export class SceneRenderer {
       new THREE.Matrix4().set(R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1),
     );
     return cam;
+  }
+
+  /** The scene-graph group of a MuJoCo body (its rendered geoms). */
+  bodyGroup(id: number): THREE.Group {
+    return this.bodies[id];
   }
 
   /** Camera currently used for display. */

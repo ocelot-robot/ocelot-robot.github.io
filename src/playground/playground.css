@@ -234,3 +234,18 @@
   font-size: 0.78rem;
   white-space: nowrap;
 }
+
+.pg-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.pg-layers .pg-seg {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+}

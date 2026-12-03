@@ -4,6 +4,7 @@ import { SceneRenderer, type ViewMode } from './render/SceneRenderer';
 import { loadVisualPack } from './render/visualPack';
 import { loadPrediction, loadPredictionIndex, pointsInWorld, provenanceLabel } from './data/predictions';
 import * as THREE from 'three';
+import { fitTrajectory, objectPoses } from './geometry/se3';
 import './playground.css';
 
 const BASE = new URL(`${import.meta.env.BASE_URL}playground/`, window.location.href);
@@ -79,6 +80,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
   let playing = false;
   const setT = (t: number) => {
     view.tracks.setTime(t);
+    view.ghosts.setKnot(view.tracks.knotAt(view.tracks.t));
     slider.value = String(Math.round(t * 1000));
     const n = view.tracks.numKnots;
     knotLabel.textContent = n ? `knot ${Math.round(view.tracks.knotAt(t)) + 1} / ${n}` : '';
@@ -99,11 +101,39 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'tabletop_def
     panel.append(el('div', 'pg-panel-title', 'Instruction'));
     const list = el('div', 'pg-instructions');
     const prov = el('div', 'pg-provenance');
-    panel.append(list, prov);
+    const layers = el('div', 'pg-layers');
+    const fitInfo = el('div', 'pg-provenance');
+    const toggle = (label: string, obj: THREE.Object3D) => {
+      const b = el('button', 'pg-seg is-active', label);
+      b.onclick = () => {
+        obj.visible = !obj.visible;
+        b.classList.toggle('is-active', obj.visible);
+      };
+      return b;
+    };
+    layers.append(toggle('Point tracks', view.tracks.group), toggle('Object poses (SE(3))', view.ghosts.group));
+    panel.append(list, layers, fitInfo, prov);
     const select = async (i: number, btn: HTMLButtonElement) => {
       list.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === btn));
       const pred = await loadPrediction(BASE, config.id, index.predictions[i].file);
-      view.tracks.setTracks(pointsInWorld(pred));
+      const world = pointsInWorld(pred);
+      view.tracks.setTracks(world);
+      // Which object do the points belong to? The configured object nearest their knot-0 centroid.
+      const c0 = [0, 1, 2].map((i) => world.reduce((a, tr) => a + tr[0][i], 0) / world.length);
+      const objName = pred.object ?? Object.keys(config.objects).reduce((best, n) => {
+        const d = (m: string) => Math.hypot(...[0, 1, 2].map((i) => sim.data.xpos[3 * sim.id('body', m) + i] - c0[i]));
+        return d(n) < d(best) ? n : best;
+      });
+      const b = sim.id('body', objName);
+      const fits = fitTrajectory(world);
+      const x = sim.data.xpos, q = sim.data.xquat;
+      const poses = objectPoses(fits, {
+        pos: [x[3 * b], x[3 * b + 1], x[3 * b + 2]],
+        quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]],
+      });
+      view.ghosts.set(view.bodyGroup(b), poses);
+      const rms = fits.map((f) => f.rms * 1000).sort((a, b2) => a - b2);
+      fitInfo.textContent = `Rigid fit to ${objName.replace('_', ' ')}: ${rms[rms.length >> 1].toFixed(1)} mm median RMS`;
       prov.textContent = provenanceLabel(pred);
       prov.classList.toggle('is-synthetic', !pred.provenance.source.startsWith('ocelot'));
       setT(0);

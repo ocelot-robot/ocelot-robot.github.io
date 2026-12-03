@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "build:model": "bash tools/fetch-menagerie.sh && node tools/build-model.mjs",
-    "check:sim": "node tools/check-stability.mjs 20"
+    "check:sim": "node tools/check-stability.mjs 20",
+    "test:se3": "node tools/test-se3.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
