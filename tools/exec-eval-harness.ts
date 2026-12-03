@@ -3,7 +3,7 @@ import loadMujoco from 'mujoco';
 import type { MainModule } from 'mujoco';
 import { MujocoSim } from '../src/playground/sim/MujocoSim';
 import { planPickPlace, runExecution, canExecute } from '../src/playground/exec/PickPlace';
-import { fitTrajectory, translationPoses } from '../src/playground/geometry/se3';
+import { fitTrajectoryRansac, objectPoses } from '../src/playground/geometry/se3';
 import { pointsInWorld } from '../src/playground/data/predictions';
 import type { Prediction, SceneConfig } from '../src/playground/data/types';
 import { snapEndpoint } from '../src/playground/exec/endpointSnap';
@@ -17,16 +17,16 @@ export async function evaluate(config: SceneConfig, bytes: Uint8Array, pred: Pre
   const b = sim.id('body', object);
   const x = sim.data.xpos as Float64Array, q = sim.data.xquat as Float64Array;
   const world = pointsInWorld(pred);
-  const fits = fitTrajectory(world);
-  let poses = translationPoses(fits, world, {
+  let { fits } = fitTrajectoryRansac(world);
+  let poses = objectPoses(fits, {
     pos: [x[3 * b], x[3 * b + 1], x[3 * b + 2]], quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]] });
   let snapInfo: unknown = null;
   if (snap) {
     const r = snapEndpoint(sim, pred, world, fits, poses, object);
     if ('error' in r) snapInfo = { error: r.error };
-    else { poses = r.poses; snapInfo = r.info; }
+    else { poses = r.poses; fits = r.fits; snapInfo = r.info; }
   }
-  const plan = planPickPlace(sim, object, poses, { place: !(snapInfo && !(snapInfo as { error?: string }).error) });
+  const plan = planPickPlace(sim, object, poses, { place: !(snapInfo && !(snapInfo as { error?: string }).error), motion: fits });
   if ('error' in plan) { sim.dispose(); return { error: plan.error }; }
   let done = false;
   let phase = '';

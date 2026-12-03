@@ -4,7 +4,7 @@ import { SceneRenderer, type ViewMode } from './render/SceneRenderer';
 import { loadVisualPack } from './render/visualPack';
 import { loadPrediction, loadPredictionIndex, pointsInWorld, provenanceLabel } from './data/predictions';
 import * as THREE from 'three';
-import { fitTrajectory, objectPoses, translationPoses } from './geometry/se3';
+import { fitTrajectoryRansac, objectPoses, translationPoses } from './geometry/se3';
 import { canExecute, planPickPlace, runExecution } from './exec/PickPlace';
 import { snapEndpoint } from './exec/endpointSnap';
 import type { Prediction, Vec3 } from './data/types';
@@ -105,7 +105,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
   root.append(panel, timeline, tooltip);
 
   let playing = false;
-  let current: { object: string; target?: string | null; poses: Pose[]; execPoses: Pose[]; pred: Prediction; world: Vec3[][]; fits: RigidFit[] } | null = null;
+  let current: { object: string; target?: string | null; poses: Pose[]; execPoses: Pose[]; initial: Pose; pred: Prediction; world: Vec3[][]; fits: RigidFit[] } | null = null;
   let useSnap = true;
   let snapLine: THREE.Line | null = null;
   let stopExec: (() => void) | null = null;
@@ -168,6 +168,10 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
       if (st !== 'robot') {
         sim.reset();
         view.sync();
+        if (current) {
+          view.ghosts.set(view.bodyGroup(sim.id('body', current.object)), current.poses);
+          view.ghosts.setKnot(view.tracks.knotAt(view.tracks.t));
+        }
         return;
       }
       playing = false;
@@ -184,16 +188,21 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
       sim.reset();
       sim.paused = false;
       // Optional execution-side endpoint depth correction (the real-robot runtime's --fix-endpoint-depth).
-      let poses = current.execPoses;
+      let poses = current.poses;
+      let motion = current.fits;
       if (useSnap) {
-        const r = snapEndpoint(sim, current.pred, current.world, current.fits, current.execPoses, current.object);
+        const r = snapEndpoint(sim, current.pred, current.world, current.fits, current.poses, current.object);
         if (!('error' in r)) {
           poses = r.poses;
+          motion = r.fits;
 
         }
       }
-      const snapped = poses !== current.execPoses;
-      const plan = planPickPlace(sim, current.object, poses, { place: !snapped });
+      const snapped = poses !== current.poses;
+      // Stage 3 ghosts show exactly the motion being executed.
+      view.ghosts.set(view.bodyGroup(sim.id('body', current.object)), objectPoses(motion, current.initial));
+      view.ghosts.setKnot(view.tracks.knotAt(1));
+      const plan = planPickPlace(sim, current.object, poses, { place: !snapped, motion });
       if ('error' in plan) {
         execInfo.textContent = `Not executable: ${plan.error}`;
         return;
@@ -262,13 +271,13 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
         return d(n) < d(best) ? n : best;
       });
       const b = sim.id('body', objName);
-      const fits = fitTrajectory(world);
+      const { fits } = fitTrajectoryRansac(world);
       const x = sim.data.xpos, q = sim.data.xquat;
       const initial: Pose = { pos: [x[3 * b], x[3 * b + 1], x[3 * b + 2]], quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]] };
       const poses = objectPoses(fits, initial);
       const execPoses = translationPoses(fits, world, initial);
       view.ghosts.set(view.bodyGroup(b), poses);
-      current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses, execPoses, pred, world, fits };
+      current = { object: objName, target: (index.predictions[i] as { target?: string | null }).target, poses, execPoses, initial, pred, world, fits };
       const rms = fits.map((f) => f.rms * 1000).sort((a, b2) => a - b2);
       void rms;
       // Only flag predictions that are NOT genuine OCELOT output (synthetic or edited).

@@ -7,14 +7,14 @@
       "file": "pick-up-the-apple-and-put-it-in-the-patterned-bowl.json",
       "object": "apple",
       "target": "black_bowl",
-      "seed": 0
+      "seed": 6
     },
     {
       "instruction": "pick up the apple and put it in the blue box",
       "file": "pick-up-the-apple-and-put-it-in-the-blue-box.json",
       "object": "apple",
       "target": "blue_box",
-      "seed": 9
+      "seed": 1
     },
     {
       "instruction": "pick up the orange and put it in the patterned bowl",
@@ -35,14 +35,14 @@
       "file": "pick-up-the-pink-block-and-put-it-in-the-patterned-bowl.json",
       "object": "pink_block",
       "target": "black_bowl",
-      "seed": 11
+      "seed": 10
     },
     {
       "instruction": "pick up the pink block and put it in the blue box",
       "file": "pick-up-the-pink-block-and-put-it-in-the-blue-box.json",
       "object": "pink_block",
       "target": "blue_box",
-      "seed": 10
+      "seed": 5
     }
   ]
 }

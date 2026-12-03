@@ -9,6 +9,7 @@
 import type { MujocoSim } from '../sim/MujocoSim';
 import type { Pose } from '../data/types';
 import { PandaIK, topDown } from './ik';
+import { apply, matMul3, type RigidFit } from '../geometry/se3';
 
 /** Objects the simplified executor can grasp top-down: grasp height above the object origin's base. */
 const GRASPABLE: Record<string, { tcpZ: (pose: Pose) => number; yawFromObject: boolean }> = {
@@ -40,7 +41,9 @@ function yawOf(q: Pose['quat']): number {
 }
 
 /** Plan joint-space segments that make the grasped object follow `poses` (object poses per knot). */
-export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[], opts: { place?: boolean } = {}): Execution | { error: string } {
+/** Plan a pick and a carry in which the gripper follows T_k * G for the object motion `motion` (per-knot rigid
+ *  transforms of the object relative to knot 0), i.e. the runtime's default 'forecast' carry orientation. */
+export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[], opts: { place?: boolean; motion?: RigidFit[] } = {}): Execution | { error: string } {
   const g = GRASPABLE[object];
   if (!g) return { error: `The browser executor has no grasp for the ${object.replace('_', ' ')}.` };
   const joints = sim.config.robot.joints.slice(0, 7);
@@ -76,9 +79,18 @@ export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[], opt
     segs.push({ label: 'Grasp', q, grip: CLOSED, dur: 0.8 });
     const K = poses.length;
     for (let k = 1; k < K; k++) {
-      const p = poses[k].pos;
-      const t = [p[0] + offset[0], p[1] + offset[1], Math.max(p[2] + offset[2], grasp[2])];
-      reach('Follow predicted object motion', t, CLOSED, 3.6 / (K - 1));
+      if (opts.motion) {
+        const { R: Rk, t: tk } = opts.motion[k];
+        const tcp = apply(Rk, tk, grasp as [number, number, number]);
+        const r = ik.solve(tcp, matMul3(Rk, R), q);
+        if (r.posErr > 0.01) throw new Error(`Follow predicted object motion: target out of reach (${(r.posErr * 100).toFixed(1)} cm IK error)`);
+        q = r.q;
+        segs.push({ label: 'Follow predicted object motion', q, grip: CLOSED, dur: 3.6 / (K - 1) });
+      } else {
+        const p = poses[k].pos;
+        const t = [p[0] + offset[0], p[1] + offset[1], Math.max(p[2] + offset[2], grasp[2])];
+        reach('Follow predicted object motion', t, CLOSED, 3.6 / (K - 1));
+      }
     }
     // Execution-side choice (not part of the prediction): lower the object a little before opening, so it is not
     // dropped from the predicted carry height (cf. the real-robot runtime's optional endpoint correction).

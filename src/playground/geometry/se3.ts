@@ -182,3 +182,51 @@ export function translationPoses(fits: RigidFit[], points: Vec3[][], initial: Po
     return { pos: [initial.pos[0] + ck[0] - c[0], initial.pos[1] + ck[1] - c[1], initial.pos[2] + ck[2] - c[2]], quat: initial.quat };
   });
 }
+
+/**
+ * Port of trackplan `traceplan.rigid_fit.fit_pose_trajectory_ransac` (used by the real-robot runtime's
+ * carry_motion.fit_motion): each RANSAC hypothesis takes 3 complete trajectories and fits a Kabsch transform at every
+ * knot; every trajectory is scored by its RMS error over time; the pose sequence is refit on all inlier trajectories.
+ * The runtime calls it with threshold 0.03 m and 100 hypotheses.
+ */
+export function fitTrajectoryRansac(points: Vec3[][], threshold = 0.03, hypotheses = 100, seed = 0): { fits: RigidFit[]; inliers: number[] } {
+  const N = points.length, K = points[0].length;
+  const pts0 = points.map((tr) => tr[0]);
+  const poseSeq = (idx: number[]) =>
+    Array.from({ length: K }, (_, k) => kabsch(idx.map((i) => pts0[i]), idx.map((i) => points[i][k])));
+  const trajRms = (seq: { R: number[]; t: Vec3 }[]) =>
+    points.map((tr, i) => {
+      let s = 0;
+      for (let k = 0; k < K; k++) {
+        const p = apply(seq[k].R, seq[k].t, pts0[i]);
+        s += (p[0] - tr[k][0]) ** 2 + (p[1] - tr[k][1]) ** 2 + (p[2] - tr[k][2]) ** 2;
+      }
+      return Math.sqrt(s / K);
+    });
+  const rand = mulberry32(seed);
+  let best: number[] = [];
+  for (let h = 0; h < hypotheses; h++) {
+    const idx = new Set<number>();
+    while (idx.size < 3) idx.add(Math.floor(rand() * N));
+    const errs = trajRms(poseSeq([...idx]));
+    const inl = errs.map((e, i) => (e < threshold ? i : -1)).filter((i) => i >= 0);
+    if (inl.length > best.length) best = inl;
+  }
+  if (best.length < 3) best = [...Array(N).keys()];
+  const seq = poseSeq(best);
+  const errs = trajRms(seq);
+  const inliers = errs.map((e, i) => (e < threshold ? i : -1)).filter((i) => i >= 0);
+  const fits = seq.map(({ R, t }, k) => {
+    const res = inliers.map((i) => {
+      const p = apply(R, t, pts0[i]);
+      return (p[0] - points[i][k][0]) ** 2 + (p[1] - points[i][k][1]) ** 2 + (p[2] - points[i][k][2]) ** 2;
+    });
+    return { R, t, inliers, rms: Math.sqrt(res.reduce((a, b) => a + b, 0) / Math.max(res.length, 1)) };
+  });
+  // The runtime pins knot 0 to identity (poses[0] = eye(4)).
+  fits[0] = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], inliers, rms: fits[0].rms };
+  return { fits, inliers };
+}
+
+export const matMul3 = (A: number[], B: number[]): number[] =>
+  [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => A[3 * r] * B[c] + A[3 * r + 1] * B[3 + c] + A[3 * r + 2] * B[6 + c]));

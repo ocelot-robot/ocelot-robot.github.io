@@ -72,7 +72,7 @@ export function snapEndpoint(
   poses: Pose[],
   object: string,
   margin = 0.01,
-): { poses: Pose[]; info: SnapInfo } | { error: string } {
+): { poses: Pose[]; fits: RigidFit[]; info: SnapInfo } | { error: string } {
   const { mj, model, data } = sim;
   const cam = pred.camera;
   const T = cam.T_world_cam;
@@ -140,8 +140,10 @@ export function snapEndpoint(
     pos: [p.pos[0] + after[k][0] - centers[k][0], p.pos[1] + after[k][1] - centers[k][1], p.pos[2] + after[k][2] - centers[k][2]] as Vec3,
     quat: p.quat,
   }));
+  const shifted = fits.map((f, k) => ({ ...f, t: [f.t[0] + after[k][0] - centers[k][0], f.t[1] + after[k][1] - centers[k][1], f.t[2] + after[k][2] - centers[k][2]] as Vec3 }));
   return {
     poses: out,
+    fits: shifted,
     info: {
       surface, endPixels: perPoint.length, scale, gapBefore: bottom(1) - surface, gapAfter: bottom(scale) - surface,
       endShift: Math.hypot(...[0, 1, 2].map((i) => after[K - 1][i] - centers[K - 1][i])),
