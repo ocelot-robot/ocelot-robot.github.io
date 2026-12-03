@@ -1,9 +1,9 @@
 {
-  "tabletop_realcam": [
+  "tabletop_v2": [
     {
-      "text": "pick up the apple and put it in the orange plate",
+      "text": "pick up the apple and put it in the yellow bowl",
       "object": "apple",
-      "target": "orange_plate"
+      "target": "yellow_bowl"
     },
     {
       "text": "pick up the pink block and put it in the blue box",
@@ -11,22 +11,79 @@
       "target": "blue_box"
     },
     {
-      "text": "pick up the orange and put it in the blue box",
+      "text": "pick up the orange and put it in the patterned bowl",
       "object": "orange",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the green block and put it in the yellow bowl",
+      "object": "green_block",
+      "target": "yellow_bowl"
+    },
+    {
+      "text": "pick up the apple and put it in the blue box",
+      "object": "apple",
       "target": "blue_box"
     },
     {
-      "text": "pick up the green block and put it on the orange plate",
-      "object": "green_block",
-      "target": "orange_plate"
+      "text": "pick up the orange and put it in the yellow bowl",
+      "object": "orange",
+      "target": "yellow_bowl"
     },
     {
-      "text": "move the blue box to the left",
-      "object": "blue_box",
-      "target": null
+      "text": "pick up the pink block and put it in the patterned bowl",
+      "object": "pink_block",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the mug and put it in the blue box",
+      "object": "blue_cup",
+      "target": "blue_box"
     }
   ],
-  "tabletop_v2": [
+  "tabletop_v2_blur": [
+    {
+      "text": "pick up the apple and put it in the yellow bowl",
+      "object": "apple",
+      "target": "yellow_bowl"
+    },
+    {
+      "text": "pick up the pink block and put it in the blue box",
+      "object": "pink_block",
+      "target": "blue_box"
+    },
+    {
+      "text": "pick up the orange and put it in the patterned bowl",
+      "object": "orange",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the green block and put it in the yellow bowl",
+      "object": "green_block",
+      "target": "yellow_bowl"
+    },
+    {
+      "text": "pick up the apple and put it in the blue box",
+      "object": "apple",
+      "target": "blue_box"
+    },
+    {
+      "text": "pick up the orange and put it in the yellow bowl",
+      "object": "orange",
+      "target": "yellow_bowl"
+    },
+    {
+      "text": "pick up the pink block and put it in the patterned bowl",
+      "object": "pink_block",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the mug and put it in the blue box",
+      "object": "blue_cup",
+      "target": "blue_box"
+    }
+  ],
+  "tabletop_v2_room": [
     {
       "text": "pick up the apple and put it in the yellow bowl",
       "object": "apple",

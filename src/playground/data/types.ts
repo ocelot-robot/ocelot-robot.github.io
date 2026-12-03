@@ -29,6 +29,8 @@ export interface SceneConfig {
   observation?: { width: number; height: number; K: CameraCalibration['K']; T_world_cam: number[]; source?: string };
   /** Rendering style: 'basic' (v1 look) or 'realistic' (HDRI, PBR, scanned objects). Default 'basic'. */
   render?: 'basic' | 'realistic';
+  /** Realistic look only: 'none' (plain background), 'blur' (blurred HDRI room), 'room' (HDRI projected onto a ground plane). */
+  backdrop?: 'none' | 'blur' | 'room';
   robot: {
     name: string;
     joints: string[];

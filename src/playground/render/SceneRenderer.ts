@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -243,8 +244,24 @@ export class SceneRenderer {
     this.scene.environmentIntensity = 0.9;
     this.scene.environmentRotation.set(Math.PI / 2, 0, 0);
     this.scene.fog = null;
-    // No backdrop: a neutral studio background; the HDRI only lights the scene.
-    this.scene.background = new THREE.Color('#f3f4f6');
+    const backdrop = this.sim.config.backdrop ?? 'none';
+    if (backdrop === 'blur') {
+      this.scene.background = hdr;
+      this.scene.backgroundBlurriness = 0.22;
+      this.scene.backgroundIntensity = 0.85;
+      this.scene.backgroundRotation.set(Math.PI / 2, 0, 0);
+    } else if (backdrop === 'room') {
+      const h = 1.25; // HDRI camera height above its floor
+      const sky = new GroundedSkybox(hdr, h, 30, 96);
+      sky.rotation.x = Math.PI / 2;
+      sky.position.z = -0.76 + h - 0.005;
+      sky.name = 'skybox';
+      this.scene.add(sky);
+      this.scene.background = new THREE.Color('#b9b7b3');
+    } else {
+      // No backdrop: a neutral studio background; the HDRI only lights the scene.
+      this.scene.background = new THREE.Color('#f3f4f6');
+    }
 
     const tl = new THREE.TextureLoader();
     const tex = (f: string, srgb = false) => {

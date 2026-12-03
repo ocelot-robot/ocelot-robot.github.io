@@ -12,6 +12,8 @@ export class MujocoSim {
   ) {}
 
   paused = false;
+  /** Called before every physics step (e.g. the robot executor). */
+  controller: (() => void) | null = null;
   private accumulator = 0;
 
   static async load(config: SceneConfig, baseUrl: string): Promise<MujocoSim> {
@@ -22,8 +24,12 @@ export class MujocoSim {
         return r.arrayBuffer();
       }),
     ]);
+    return MujocoSim.fromBytes(mj, new Uint8Array(bytes), config);
+  }
+
+  static fromBytes(mj: MainModule, bytes: Uint8Array, config: SceneConfig): MujocoSim {
     const path = `/${config.id}.mjb`;
-    mj.FS.writeFile(path, new Uint8Array(bytes));
+    mj.FS.writeFile(path, bytes);
     const vfs = new mj.MjVFS();
     const model = mj.MjModel.mj_loadBinary(path, vfs);
     vfs.delete();
@@ -51,6 +57,7 @@ export class MujocoSim {
 
   /** Reset to the scene configuration: robot at home, objects at their configured poses. */
   reset(): void {
+    this.controller = null;
     const { mj, model, data, config } = this;
     mj.mj_resetData(model, data);
     const qpos = data.qpos as Float64Array;
@@ -73,6 +80,7 @@ export class MujocoSim {
     const h = this.model.opt.timestep;
     this.accumulator += Math.min(dt, 1 / 20);
     while (this.accumulator >= h) {
+      this.controller?.();
       this.mj.mj_step(this.model, this.data);
       this.accumulator -= h;
     }
