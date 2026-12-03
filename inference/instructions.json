@@ -1,60 +1,166 @@
 {
-  "tabletop_v2": [
+  "eval/u_apple_blue_box_A": [
     {
       "text": "pick up the apple and put it in the blue box",
       "object": "apple",
       "target": "blue_box"
-    },
+    }
+  ],
+  "eval/u_apple_blue_box_B": [
+    {
+      "text": "pick up the apple and put it in the blue box",
+      "object": "apple",
+      "target": "blue_box"
+    }
+  ],
+  "eval/u_apple_black_bowl_A": [
     {
       "text": "pick up the apple and put it in the patterned bowl",
       "object": "apple",
       "target": "black_bowl"
-    },
+    }
+  ],
+  "eval/u_apple_black_bowl_B": [
+    {
+      "text": "pick up the apple and put it in the patterned bowl",
+      "object": "apple",
+      "target": "black_bowl"
+    }
+  ],
+  "eval/u_apple_yellow_bowl_A": [
     {
       "text": "pick up the apple and put it in the yellow bowl",
       "object": "apple",
       "target": "yellow_bowl"
-    },
+    }
+  ],
+  "eval/u_apple_yellow_bowl_B": [
+    {
+      "text": "pick up the apple and put it in the yellow bowl",
+      "object": "apple",
+      "target": "yellow_bowl"
+    }
+  ],
+  "eval/u_orange_blue_box_A": [
     {
       "text": "pick up the orange and put it in the blue box",
       "object": "orange",
       "target": "blue_box"
-    },
+    }
+  ],
+  "eval/u_orange_blue_box_B": [
+    {
+      "text": "pick up the orange and put it in the blue box",
+      "object": "orange",
+      "target": "blue_box"
+    }
+  ],
+  "eval/u_orange_black_bowl_A": [
     {
       "text": "pick up the orange and put it in the patterned bowl",
       "object": "orange",
       "target": "black_bowl"
-    },
+    }
+  ],
+  "eval/u_orange_black_bowl_B": [
+    {
+      "text": "pick up the orange and put it in the patterned bowl",
+      "object": "orange",
+      "target": "black_bowl"
+    }
+  ],
+  "eval/u_orange_yellow_bowl_A": [
     {
       "text": "pick up the orange and put it in the yellow bowl",
       "object": "orange",
       "target": "yellow_bowl"
-    },
+    }
+  ],
+  "eval/u_orange_yellow_bowl_B": [
+    {
+      "text": "pick up the orange and put it in the yellow bowl",
+      "object": "orange",
+      "target": "yellow_bowl"
+    }
+  ],
+  "eval/u_pink_block_blue_box_A": [
     {
       "text": "pick up the pink block and put it in the blue box",
       "object": "pink_block",
       "target": "blue_box"
-    },
+    }
+  ],
+  "eval/u_pink_block_blue_box_B": [
+    {
+      "text": "pick up the pink block and put it in the blue box",
+      "object": "pink_block",
+      "target": "blue_box"
+    }
+  ],
+  "eval/u_pink_block_black_bowl_A": [
     {
       "text": "pick up the pink block and put it in the patterned bowl",
       "object": "pink_block",
       "target": "black_bowl"
-    },
+    }
+  ],
+  "eval/u_pink_block_black_bowl_B": [
+    {
+      "text": "pick up the pink block and put it in the patterned bowl",
+      "object": "pink_block",
+      "target": "black_bowl"
+    }
+  ],
+  "eval/u_pink_block_yellow_bowl_A": [
     {
       "text": "pick up the pink block and put it in the yellow bowl",
       "object": "pink_block",
       "target": "yellow_bowl"
-    },
+    }
+  ],
+  "eval/u_pink_block_yellow_bowl_B": [
+    {
+      "text": "pick up the pink block and put it in the yellow bowl",
+      "object": "pink_block",
+      "target": "yellow_bowl"
+    }
+  ],
+  "eval/u_green_block_blue_box_A": [
     {
       "text": "pick up the green block and put it in the blue box",
       "object": "green_block",
       "target": "blue_box"
-    },
+    }
+  ],
+  "eval/u_green_block_blue_box_B": [
+    {
+      "text": "pick up the green block and put it in the blue box",
+      "object": "green_block",
+      "target": "blue_box"
+    }
+  ],
+  "eval/u_green_block_black_bowl_A": [
     {
       "text": "pick up the green block and put it in the patterned bowl",
       "object": "green_block",
       "target": "black_bowl"
-    },
+    }
+  ],
+  "eval/u_green_block_black_bowl_B": [
+    {
+      "text": "pick up the green block and put it in the patterned bowl",
+      "object": "green_block",
+      "target": "black_bowl"
+    }
+  ],
+  "eval/u_green_block_yellow_bowl_A": [
+    {
+      "text": "pick up the green block and put it in the yellow bowl",
+      "object": "green_block",
+      "target": "yellow_bowl"
+    }
+  ],
+  "eval/u_green_block_yellow_bowl_B": [
     {
       "text": "pick up the green block and put it in the yellow bowl",
       "object": "green_block",

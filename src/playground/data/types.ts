@@ -37,6 +37,8 @@ export interface SceneConfig {
     home: number[];
     homeCtrl: number[];
   };
+  /** Objects removed from this layout: parked out of sight on the floor and not rendered. */
+  hidden?: string[];
   /** Initial poses of free-floating objects, keyed by body / free-joint name. */
   objects: Record<string, Pose>;
 }

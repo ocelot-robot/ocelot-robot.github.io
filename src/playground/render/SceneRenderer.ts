@@ -109,6 +109,7 @@ export class SceneRenderer {
 
     this.addLights();
     this.buildBodies(packs);
+    this.applyHidden();
 
     this.orbitCamera = new THREE.PerspectiveCamera(40, 1, 0.02, 30);
     this.orbitCamera.position.set(1.75, -1.45, 1.25);
@@ -367,6 +368,11 @@ export class SceneRenderer {
   releaseCamera(camera: THREE.Camera): void {
     this.composers.get(camera)?.composer.dispose();
     this.composers.delete(camera);
+  }
+
+  /** Hide the bodies of objects removed from the layout. */
+  applyHidden(): void {
+    for (const n of this.sim.config.hidden ?? []) this.bodies[this.sim.id('body', n)].visible = false;
   }
 
   /** Copy body poses from MuJoCo into the scene graph. */

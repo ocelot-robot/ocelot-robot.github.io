@@ -28,7 +28,7 @@ export class MujocoSim {
   }
 
   static fromBytes(mj: MainModule, bytes: Uint8Array, config: SceneConfig): MujocoSim {
-    const path = `/${config.id}.mjb`;
+    const path = `/${config.id.replace(/[^a-zA-Z0-9_-]/g, "_")}.mjb`;
     mj.FS.writeFile(path, bytes);
     const vfs = new mj.MjVFS();
     const model = mj.MjModel.mj_loadBinary(path, vfs);
@@ -65,8 +65,16 @@ export class MujocoSim {
       qpos[model.jnt_qposadr[this.id('joint', j)]] = config.robot.home[i];
     });
     (data.ctrl as Float64Array).set(config.robot.homeCtrl);
+    const hidden = new Set(config.hidden ?? []);
+    let parked = 0;
     for (const [name, pose] of Object.entries(config.objects)) {
       const adr = model.jnt_qposadr[this.id('joint', name)];
+      if (hidden.has(name)) {
+        // Out of the scene: on the floor behind the robot, well outside the camera view and the robot's reach.
+        qpos.set([-1.4, -1.2 + 0.35 * parked++, -0.6], adr);
+        qpos.set([1, 0, 0, 0], adr + 3);
+        continue;
+      }
       qpos.set(pose.pos, adr);
       qpos.set(pose.quat, adr + 3);
     }
