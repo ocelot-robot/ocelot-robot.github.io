@@ -112,10 +112,20 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
   const panel = el('div', 'pg-panel');
   const timeline = el('div', 'pg-timeline is-idle');
   const playBtn = el('button', 'pg-btn pg-play', 'Play');
-  const slider = el('input', 'pg-slider') as HTMLInputElement;
-  Object.assign(slider, { type: 'range', min: '0', max: '1000', value: '0' });
-  const stageLabel = el('span', 'pg-clock', '');
-  timeline.append(playBtn, slider, stageLabel);
+  // Segmented scrubber: one section per stage, widths proportional to their durations; fixed layout while dragging.
+  const scrub = el('div', 'pg-scrub');
+  const parts = ['Tracks', 'Object poses', 'Robot'].map((name) => {
+    const part = el('div', 'pg-scrub-part');
+    const fill = el('div', 'pg-scrub-fill');
+    const text = el('span', 'pg-scrub-label', name);
+    part.append(fill, text);
+    scrub.append(part);
+    return { part, fill, text, name };
+  });
+  const thumb = el('div', 'pg-scrub-thumb');
+  scrub.append(thumb);
+  timeline.append(playBtn, scrub);
+  const stageLabel = { set textContent(v: string) { void v; } }; // stage names now live in the scrubber
   const tooltip = el('div', 'pg-tooltip');
   root.append(topLeft, panel, timeline, tooltip);
 
@@ -289,7 +299,24 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
       setAchieved(i + 1);
       stageLabel.textContent = `3 · Robot: ${seg.label.toLowerCase()}`;
     }
-    slider.value = String(Math.round((S / total()) * 1000));
+    updateScrub();
+  };
+
+  const updateScrub = () => {
+    if (!task) return;
+    const d = [D_TRACKS, D_POSES, total() - D_TRACKS - D_POSES];
+    let acc = 0;
+    parts.forEach((p, i) => {
+      p.part.style.flexGrow = String(Math.max(d[i], 0.001));
+      p.fill.style.width = `${clamp01((S - acc) / d[i]) * 100}%`;
+      p.part.classList.toggle('is-active', S >= acc && (S < acc + d[i] || i === 2));
+      acc += d[i];
+    });
+    if (task.rec && S >= D_TRACKS + D_POSES) {
+      const lab = task.plan!.segments[task.rec.seg[frameAt(S - D_TRACKS - D_POSES)]].label;
+      parts[2].text.textContent = `Robot · ${lab.replace('Follow predicted object motion', 'follow motion').toLowerCase()}`;
+    } else parts[2].text.textContent = 'Robot';
+    thumb.style.left = `${(S / total()) * 100}%`;
   };
 
   // ---- Cinematic camera ----
@@ -443,12 +470,20 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
   }
   reset();
 
-  slider.oninput = () => {
+  const scrubTo = (clientX: number) => {
+    const r = scrub.getBoundingClientRect();
+    apply(clamp01((clientX - r.left) / r.width) * total());
+  };
+  scrub.addEventListener('pointerdown', (e) => {
     if (!task || running) return;
     playing = false;
     playBtn.textContent = 'Play';
-    apply((Number(slider.value) / 1000) * total());
-  };
+    scrub.setPointerCapture(e.pointerId);
+    scrubTo(e.clientX);
+  });
+  scrub.addEventListener('pointermove', (e) => {
+    if (scrub.hasPointerCapture(e.pointerId)) scrubTo(e.clientX);
+  });
   playBtn.onclick = () => {
     if (!task || running) return;
     playing = !playing;
