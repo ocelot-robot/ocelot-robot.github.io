@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OCELOT: Object-Centric Motion as a Vision-Language Planning Interface for Zero-Shot Robot Manipulation</title>
+  <meta name="description"
+        content="OCELOT predicts how objects should move from a single image and a language instruction. A classical pipeline turns that 3D object motion into robot motion, with no action labels.">
+  <meta name="keywords" content="OCELOT, robot manipulation, 3D motion forecasting, vision-language model, object-centric, zero-shot">
+  <meta property="og:title" content="OCELOT: Object-Centric Motion as a Vision-Language Planning Interface">
+  <meta property="og:description" content="Predict what should happen to the object, not what the robot should do.">
+  <meta property="og:image" content="https://ocelot-robot.github.io/static/images/teaser.webp">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/bulma.min.css">
+  <link rel="stylesheet" href="/static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="/static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="/static/css/index.css">
+  <link rel="icon" href="/static/images/favicon.svg">
+
+  <script defer src="/static/js/fontawesome.all.min.js"></script>
+  <script src="/static/js/bulma-carousel.min.js"></script>
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body>
+
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title"><span class="method">OCELOT</span></h1>
+          <h2 class="title is-3 publication-subtitle">Object-Centric Motion as a Vision-Language Planning Interface
+            for Zero-Shot Robot Manipulation</h2>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">Mellon M. Zhang<sup>1,2,*,&dagger;</sup>,</span>
+            <span class="author-block">Chengyue Huang<sup>2,*</sup>,</span>
+            <span class="author-block">Zhang Xi-Jia<sup>2</sup>,</span>
+            <span class="author-block">Shivam Aarya<sup>2</sup>,</span>
+            <span class="author-block">Sunayna Singh<sup>2</sup>,</span>
+            <span class="author-block">Zsolt Kira<sup>2</sup>,</span>
+            <span class="author-block">Glen Chou<sup>2</sup>,</span>
+            <span class="author-block">Richard Cheng<sup>1</sup></span>
+          </div>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><sup>1</sup>Toyota Research Institute,</span>
+            <span class="author-block"><sup>2</sup>Georgia Institute of Technology</span>
+          </div>
+          <div class="is-size-6 publication-notes">
+            <span class="author-block"><sup>*</sup>Equal contribution</span>
+            <span class="author-block"><sup>&dagger;</sup>Work done during an internship at Toyota Research Institute</span>
+          </div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <!-- TODO(links): replace with the arXiv ID once posted. -->
+              <span class="link-block">
+                <a class="external-link button is-normal is-rounded is-dark" disabled title="Coming soon">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span>
+                  <span>Paper</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a class="external-link button is-normal is-rounded is-dark" disabled title="Coming soon">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a class="external-link button is-normal is-rounded is-dark" disabled title="Coming soon">
+                  <span class="icon"><i class="fab fa-github"></i></span>
+                  <span>Code</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a class="external-link button is-normal is-rounded is-dark" disabled title="Coming soon">
+                  <span class="icon"><i class="far fa-images"></i></span>
+                  <span>OCELOT-Motion Data</span>
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="hero-body">
+      <img src="/static/images/teaser.webp" class="figure-img"
+           alt="OCELOT learns object motion from human, robot and simulation video, then a classical pipeline turns its predicted 3D object motion into robot motion.">
+      <h2 class="subtitle has-text-centered">
+        <span class="method">OCELOT</span> plans <b>how objects should move</b>, and a classical pipeline makes
+        <b>any robot</b> carry out the plan.
+      </h2>
+    </div>
+  </div>
+</section>
+
+<section class="hero is-light is-small">
+  <div class="hero-body">
+    <div class="container">
+      <h3 class="title is-5 has-text-centered carousel-heading">Zero-shot on a real Franka Panda: no robot action labels, no data from the target robot</h3>
+      <div id="results-carousel" class="carousel results-carousel">
+        <div class="item">
+          <video autoplay controls muted loop playsinline preload="metadata">
+            <source src="/static/videos/real_apple_to_orange_plate.mp4" type="video/mp4">
+          </video>
+          <p class="video-caption">&ldquo;pick up the apple and put it in the orange plate&rdquo;</p>
+        </div>
+        <div class="item">
+          <video autoplay controls muted loop playsinline preload="metadata">
+            <source src="/static/videos/real_orange_to_black_bowl.mp4" type="video/mp4">
+          </video>
+          <p class="video-caption">&ldquo;pick up the orange and put it in the black bowl&rdquo;</p>
+        </div>
+        <div class="item">
+          <video autoplay controls muted loop playsinline preload="metadata">
+            <source src="/static/videos/real_pink_block_to_blue_box.mp4" type="video/mp4">
+          </video>
+          <p class="video-caption">&ldquo;pick up the pink block and put it in the blue box&rdquo;</p>
+        </div>
+        <div class="item">
+          <video autoplay controls muted loop playsinline preload="metadata">
+            <source src="/static/videos/real_green_block_to_black_bowl.mp4" type="video/mp4">
+          </video>
+          <p class="video-caption">&ldquo;pick up the green block and put it in the black bowl&rdquo;</p>
+        </div>
+        <div class="item">
+          <video autoplay controls muted loop playsinline preload="metadata">
+            <source src="/static/videos/real_blue_cup_to_white_bowl.mp4" type="video/mp4">
+          </video>
+          <p class="video-caption">&ldquo;pick up the blue cup and put it in the white bowl&rdquo;</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <!-- Abstract. -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Robot foundation models typically learn task-level physical reasoning and embodiment-specific control
+            jointly from action-labeled demonstrations, tying their generalization to the scale and diversity of
+            available robot data. We introduce <span class="method">OCELOT</span>, a vision-language model that
+            (1) achieves state-of-the-art metric 3D motion forecasting and (2) is designed to separate visual task
+            reasoning and action-space grounding. Given a single image and a language instruction,
+            <span class="method">OCELOT</span> autonomously selects task-relevant object points and predicts their
+            future metric 3D trajectories, representing the motion needed to accomplish the task without specifying
+            embodiment-specific actions. The model learns this visual reasoning capability from diverse human,
+            robot, and simulated videos without action labels.
+          </p>
+          <p>
+            Its predicted trajectories are then mapped to robot actions entirely through kinematics and
+            optimization, requiring neither additional training data nor a learned action decoder. This separation
+            allows visual task reasoning to benefit from broad video supervision while grounding its predictions in
+            embodiment-specific control at execution time. Extensive evaluations demonstrate state-of-the-art 3D
+            motion forecasting and zero-shot manipulation in simulation and on real robots. Beyond robot control,
+            <span class="method">OCELOT</span>&rsquo;s trajectories support generative world-model steering, and its
+            pretrained weights provide effective initialization for downstream policies.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Abstract. -->
+
+    <!-- Highlights. -->
+    <div class="columns is-centered has-text-centered stats">
+      <div class="column">
+        <p class="stat-value">82%</p>
+        <p class="stat-label">real-robot success, zero-shot<br><span class="stat-sub">vs. 26% for the best baseline</span></p>
+      </div>
+      <div class="column">
+        <p class="stat-value">63.9%</p>
+        <p class="stat-label">SimplerEnv success<br><span class="stat-sub">without any Bridge data</span></p>
+      </div>
+      <div class="column">
+        <p class="stat-value">&minus;10%</p>
+        <p class="stat-label">average displacement error<br><span class="stat-sub">vs. strongest single-image forecaster</span></p>
+      </div>
+      <div class="column">
+        <p class="stat-value">573K</p>
+        <p class="stat-label">action-free motion segments<br><span class="stat-sub">human, robot &amp; simulated video</span></p>
+      </div>
+    </div>
+    <!--/ Highlights. -->
+  </div>
+</section>
+
+<!-- Interactive playground goes here (src/playground), lazy-loaded so the paper page stays fast. -->
+
+<section class="section">
+  <div class="container is-max-desktop">
+
+    <!-- Method. -->
+    <div class="columns is-centered">
+      <div class="column is-full-width">
+        <h2 class="title is-3">Method</h2>
+
+        <h3 class="title is-4">Object motion as the planning interface</h3>
+        <div class="content has-text-justified">
+          <p>
+            Given an RGB image, a language instruction, and optional depth, <span class="method">OCELOT</span>
+            selects 16 task-relevant points on the object that should move and predicts the complete metric 3D path of
+            each one in the camera frame. The output says <i>what should happen to the object</i>, not what a
+            particular robot should do, so it stays embodiment-agnostic while remaining geometrically precise enough
+            to execute directly.
+          </p>
+        </div>
+        <img src="/static/images/architecture.webp" class="figure-img" loading="lazy"
+             alt="OCELOT architecture: a VLM backbone with depth, point and motion experts.">
+        <p class="figure-caption">
+          A pre-trained VLM encodes the image, optional depth, and instruction once. The depth, point, and motion
+          experts read the keys and values of a subset of VLM layers. The depth expert predicts a metric pointmap, the
+          point expert selects 16 points and lifts them to 3D, and the motion expert denoises their complete 3D paths
+          by flow matching.
+        </p>
+
+        <h3 class="title is-4">OCELOT-Motion: supervision designed for planning</h3>
+        <div class="content has-text-justified">
+          <p>
+            We train on <b>OCELOT-Motion</b>, 573K language-annotated metric 3D object-motion segments from 337K
+            clips of egocentric human video, robot teleoperation, and simulation. Only 22 of its 370 motion hours
+            (6%) come from real robots. Two changes make the data fit planning: <i>full-horizon targets</i>
+            supervise the object's complete path rather than a fixed time window, and <i>pre-onset anchoring</i>
+            takes the input frame before the object starts moving, which is what a robot sees before it acts.
+          </p>
+        </div>
+        <img src="/static/images/data_curation.webp" class="figure-img figure-narrow" loading="lazy"
+             alt="Curation for forecasting versus planning on one DROID clip.">
+        <p class="figure-caption">
+          Prior curation supervises fixed time steps from a frame inside the motion, or a single motion chunk, so part
+          of the motion goes unsupervised (dashed). <span class="method">OCELOT</span> anchors before onset and
+          supervises the complete path.
+        </p>
+
+        <h3 class="title is-4">From object traces to robot actions, with no learned decoder</h3>
+        <div class="content has-text-justified">
+          <p>
+            We recover the object's rigid motion by fitting an SE(3) pose at every knot with Kabsch inside RANSAC,
+            expand the predicted points into a segmented object point cloud using the observed depth, and generate
+            grasp candidates on it. A grasp is kept only if the robot can follow the complete object trajectory within
+            its joint limits without collisions. We then plan a collision-free reach and execute the end-effector
+            trajectory implied by the object motion. The grasp generator and motion planner are interchangeable, so
+            other classical methods, or other robots, can execute the same predicted motion.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Method. -->
+
+    <!-- Results. -->
+    <div class="columns is-centered">
+      <div class="column is-full-width">
+        <h2 class="title is-3">Results</h2>
+
+        <h3 class="title is-4">Zero-shot real-robot manipulation</h3>
+        <div class="content has-text-justified">
+          <p>
+            On a Franka Panda with one front camera, <span class="method">OCELOT</span> succeeds in <b>41 of 50</b>
+            trials, against 13 for Embodied-R1 and 12 for Embodied-R1.5, which run with the same grounding, depth
+            lifting, and controller. MolmoMotion with our pipeline, &pi;<sub>0.5</sub>-DROID, and MolmoAct2-DROID fail
+            every trial. Every method grasps reliably; the gap opens after the grasp, so it comes from the predicted
+            motion.
+          </p>
+        </div>
+        <img src="/static/images/real_tasks.webp" class="figure-img" loading="lazy"
+             alt="The five real-robot tasks at the start of a trial.">
+        <img src="/static/images/real_results.webp" class="figure-img" loading="lazy"
+             alt="Real-robot success per task and share of trials on track after each pipeline stage.">
+        <p class="figure-caption">
+          (a) Success per task (10 trials per task and method). (b) Share of trials still on track after each stage
+          of the pipeline.
+        </p>
+
+        <h3 class="title is-4">Same pipeline, different motion</h3>
+        <div class="content has-text-justified">
+          <p>
+            Both runs below use the identical grounding, depth lifting, grasping, and controller. Only the predicted
+            object motion differs.
+          </p>
+        </div>
+        <div class="columns is-centered compare">
+          <div class="column">
+            <video autoplay controls muted loop playsinline preload="metadata">
+              <source src="/static/videos/compare_orange_ours.mp4" type="video/mp4">
+            </video>
+            <p class="video-caption"><span class="method">OCELOT</span> &mdash; success</p>
+          </div>
+          <div class="column">
+            <video autoplay controls muted loop playsinline preload="metadata">
+              <source src="/static/videos/compare_orange_embodied_r15.mp4" type="video/mp4">
+            </video>
+            <p class="video-caption">Embodied-R1.5 &mdash; failure</p>
+          </div>
+        </div>
+        <p class="figure-caption">&ldquo;pick up the orange and put it in the black bowl&rdquo;</p>
+
+        <h3 class="title is-4">Zero-shot transfer to SimplerEnv</h3>
+        <div class="content has-text-justified">
+          <p>
+            With no Bridge or SimplerEnv data, <span class="method">OCELOT</span> reaches <b>63.9%</b> average success
+            on SimplerEnv's visual-matching tasks, ahead of embodied reasoning models fine-tuned on Bridge traces (FSD
+            40.6%, Embodied-R1 56.2%) and every policy trained on Bridge demonstrations with actions.
+          </p>
+        </div>
+        <img src="/static/images/simpler_gallery.webp" class="figure-img figure-narrow" loading="lazy"
+             alt="OCELOT forecasts, execution and final states on SimplerEnv tasks.">
+
+        <h3 class="title is-4">State-of-the-art 3D motion forecasting</h3>
+        <div class="content has-text-justified">
+          <p>
+            Among methods that see a single frame, <span class="method">OCELOT</span> has the lowest error in 8 of 11
+            columns and ranks second in the rest. On PMB-HOT3D it reaches an ADE of 0.133&nbsp;m against 0.148&nbsp;m
+            for &mu;<sub>0</sub>, the strongest single-frame point-track forecaster, and its advantage grows with the
+            horizon and on the shape of the complete path.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Results. -->
+
+  </div>
+</section>
+
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <!-- TODO(bibtex): fill in the arXiv identifier once posted. -->
+    <pre><code>@article{zhang2026ocelot,
+  author  = {Zhang, Mellon M. and Huang, Chengyue and Xi-Jia, Zhang and Aarya, Shivam and
+             Singh, Sunayna and Kira, Zsolt and Chou, Glen and Cheng, Richard},
+  title   = {{OCELOT}: Object-Centric Motion as a Vision-Language Planning Interface
+             for Zero-Shot Robot Manipulation},
+  journal = {arXiv preprint},
+  year    = {2026},
+}</code></pre>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered">
+          <p>
+            This website is licensed under a <a rel="license"
+            href="http://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0
+            International License</a>. It is adapted from the <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a>
+            project page template.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
