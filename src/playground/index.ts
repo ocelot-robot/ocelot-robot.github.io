@@ -40,6 +40,17 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
 }
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
+/** Per-knot blend between two pose sequences (positions lerped, orientations slerped). */
+const blendPoses = (a: Pose[], b: Pose[], w: number): Pose[] =>
+  a.map((pa, k) => {
+    const pb = b[Math.min(k, b.length - 1)];
+    const qa = new THREE.Quaternion(pa.quat[1], pa.quat[2], pa.quat[3], pa.quat[0]);
+    const qb = new THREE.Quaternion(pb.quat[1], pb.quat[2], pb.quat[3], pb.quat[0]);
+    qa.slerp(qb, w);
+    return { pos: [0, 1, 2].map((i) => pa.pos[i] + (pb.pos[i] - pa.pos[i]) * w) as Vec3, quat: [qa.w, qa.x, qa.y, qa.z] };
+  });
+/** Stage 3 starts by morphing the stage-2 (raw) ghosts into the executed (corrected) motion over this long. */
+const MORPH_S = 1.5;
 const clamp01 = (u: number) => Math.min(Math.max(u, 0), 1);
 const deg = THREE.MathUtils.degToRad;
 
@@ -313,6 +324,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
       view.tracks.group.visible = true;
       view.tracks.setTime(1);
       setGhosts(true);
+      view.ghosts.setPoses(task.rawPoses);
       view.ghosts.group.visible = true;
       view.ghosts.setKnot((K - 1) * smooth(clamp01(u * 1.15)));
       setQpos(settled);
@@ -325,8 +337,13 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
         stageLabel.textContent = task.error ?? '';
         return;
       }
-      setGhosts(false);
+      setGhosts(true); // keep the stage-2 ghost meshes; move them toward the executed motion
       view.ghosts.group.visible = true;
+      const exec = task.execPoses ?? task.rawPoses;
+      const sameLen = exec.length === task.rawPoses.length;
+      const w = sameLen ? smooth(clamp01((S - D_TRACKS - D_POSES) / MORPH_S)) : 1;
+      if (sameLen) view.ghosts.setPoses(blendPoses(task.rawPoses, exec, w));
+      else setGhosts(false);
       const i = frameAt(S - D_TRACKS - D_POSES);
       setQpos(task.rec.qpos[i]);
       const si = task.rec.seg[i];
@@ -563,6 +580,9 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
   // Hook for tools/capture-observation.mjs (offline OCELOT inference on the exact rendered scene).
   (window as unknown as { __ocelotPlayground: unknown }).__ocelotPlayground = {
     config,
+    /** Test hook: jump the sequence to time s (after a run). */
+    seek: (s: number) => !running && apply(s),
+    stages: () => ({ tracks: D_TRACKS, poses: D_POSES, total: total() }),
     capture: (w?: number, h?: number) => {
       sim.paused = true;
       sim.reset();

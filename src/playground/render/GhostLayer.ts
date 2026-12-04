@@ -47,6 +47,8 @@ export class GhostLayer {
   private current?: THREE.Group;
   private currentFrame?: THREE.Group;
 
+  private trail: { obj: THREE.Object3D; k: number }[] = [];
+
   set(template: THREE.Object3D, poses: Pose[], trailEvery = 6): void {
     this.clear();
     this.poses = poses;
@@ -55,11 +57,13 @@ export class GhostLayer {
       const g = ghostOf(template, 0.12);
       setPose(g, poses[k]);
       this.group.add(g);
+      this.trail.push({ obj: g, k });
     }
     const end = ghostOf(template, 0.3);
     setPose(end, poses[K - 1]);
     const endFrame = frame(0.05);
     setPose(endFrame, poses[K - 1]);
+    this.trail.push({ obj: end, k: K - 1 }, { obj: endFrame, k: K - 1 });
     this.current = ghostOf(template, 0.45);
     this.currentFrame = frame(0.06);
     this.group.add(end, endFrame, this.current, this.currentFrame);
@@ -80,8 +84,15 @@ export class GhostLayer {
     }
   }
 
+  /** Move the existing ghosts to new poses (same knot count), e.g. to blend between two motions. */
+  setPoses(poses: Pose[]): void {
+    this.poses = poses;
+    for (const { obj, k } of this.trail) setPose(obj, poses[k]);
+  }
+
   clear(): void {
     for (const o of [...this.group.children]) this.group.remove(o);
+    this.trail = [];
     this.poses = [];
     this.current = this.currentFrame = undefined;
   }
