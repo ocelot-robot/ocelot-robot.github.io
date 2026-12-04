@@ -1,5 +1,5 @@
 {
-  "pick/orange-apple-pink": [
+  "x-7855d65119d3/released": [
     {
       "text": "pick up the apple and put it in the patterned bowl",
       "object": "apple",
@@ -9,6 +9,11 @@
       "text": "pick up the apple and put it in the blue box",
       "object": "apple",
       "target": "blue_box"
+    },
+    {
+      "text": "pick up the apple and put it on the white plate",
+      "object": "apple",
+      "target": "white_plate"
     },
     {
       "text": "pick up the orange and put it in the patterned bowl",
@@ -21,6 +26,11 @@
       "target": "blue_box"
     },
     {
+      "text": "pick up the orange and put it on the white plate",
+      "object": "orange",
+      "target": "white_plate"
+    },
+    {
       "text": "pick up the pink block and put it in the patterned bowl",
       "object": "pink_block",
       "target": "black_bowl"
@@ -29,6 +39,105 @@
       "text": "pick up the pink block and put it in the blue box",
       "object": "pink_block",
       "target": "blue_box"
+    },
+    {
+      "text": "pick up the pink block and put it on the white plate",
+      "object": "pink_block",
+      "target": "white_plate"
+    }
+  ],
+  "x-7855d65119d3/libero_ft": [
+    {
+      "text": "pick up the apple and put it in the patterned bowl",
+      "object": "apple",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the apple and put it in the blue box",
+      "object": "apple",
+      "target": "blue_box"
+    },
+    {
+      "text": "pick up the apple and put it on the white plate",
+      "object": "apple",
+      "target": "white_plate"
+    },
+    {
+      "text": "pick up the orange and put it in the patterned bowl",
+      "object": "orange",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the orange and put it in the blue box",
+      "object": "orange",
+      "target": "blue_box"
+    },
+    {
+      "text": "pick up the orange and put it on the white plate",
+      "object": "orange",
+      "target": "white_plate"
+    },
+    {
+      "text": "pick up the pink block and put it in the patterned bowl",
+      "object": "pink_block",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the pink block and put it in the blue box",
+      "object": "pink_block",
+      "target": "blue_box"
+    },
+    {
+      "text": "pick up the pink block and put it on the white plate",
+      "object": "pink_block",
+      "target": "white_plate"
+    }
+  ],
+  "x-7855d65119d3/robotwin_ft": [
+    {
+      "text": "pick up the apple and put it in the patterned bowl",
+      "object": "apple",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the apple and put it in the blue box",
+      "object": "apple",
+      "target": "blue_box"
+    },
+    {
+      "text": "pick up the apple and put it on the white plate",
+      "object": "apple",
+      "target": "white_plate"
+    },
+    {
+      "text": "pick up the orange and put it in the patterned bowl",
+      "object": "orange",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the orange and put it in the blue box",
+      "object": "orange",
+      "target": "blue_box"
+    },
+    {
+      "text": "pick up the orange and put it on the white plate",
+      "object": "orange",
+      "target": "white_plate"
+    },
+    {
+      "text": "pick up the pink block and put it in the patterned bowl",
+      "object": "pink_block",
+      "target": "black_bowl"
+    },
+    {
+      "text": "pick up the pink block and put it in the blue box",
+      "object": "pink_block",
+      "target": "blue_box"
+    },
+    {
+      "text": "pick up the pink block and put it on the white plate",
+      "object": "pink_block",
+      "target": "white_plate"
     }
   ]
 }

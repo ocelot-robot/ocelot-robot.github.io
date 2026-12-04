@@ -360,6 +360,27 @@ export class SceneRenderer {
     return captureObservation(this, width ?? size?.[0] ?? 640, height ?? size?.[1] ?? 480);
   }
 
+  /**
+   * Render an eye-in-hand view matching robosuite's Panda `eye_in_hand` camera (the wrist view LIBERO fine-tunes read):
+   * in the hand body at pos (0.05, 0, 0), quat (w 0, x .7071, y .7071, z 0), fovy 75, square. Rows are top-left origin,
+   * i.e. the same orientation as LIBERO's `[::-1]` frames.
+   */
+  captureWrist(size = 384): Observation {
+    this.sync();
+    const hand = this.bodies[this.sim.id('body', 'hand')];
+    hand.updateWorldMatrix(true, false);
+    const local = new THREE.Matrix4().compose(
+      new THREE.Vector3(0.05, 0, 0),
+      new THREE.Quaternion(Math.SQRT1_2, Math.SQRT1_2, 0, 0), // three.js order (x, y, z, w)
+      new THREE.Vector3(1, 1, 1),
+    );
+    const cam = new THREE.PerspectiveCamera(75, 1, 0.01, 10);
+    new THREE.Matrix4().multiplyMatrices(hand.matrixWorld, local).decompose(cam.position, cam.quaternion, new THREE.Vector3());
+    cam.updateMatrixWorld(true);
+    return captureObservation({ renderer: this.renderer, scene: this.scene, observationCamera: cam,
+      drawFrame: (c) => this.drawFrame(c), releaseCamera: (c) => this.releaseCamera(c) }, size, size);
+  }
+
   /** Draw one frame of the display pipeline (also used for observation capture, so both look identical). */
   drawFrame(camera: THREE.Camera): void {
     if (this.realistic) this.composerFor(camera).render();

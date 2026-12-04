@@ -5,7 +5,7 @@ import { build } from 'vite';
 const out = await build({ logLevel: 'silent', build: { write: false, ssr: true, rollupOptions: { input: 'tools/exec-eval-harness.ts', external: ['mujoco'] } } });
 fs.writeFileSync('tools/.eval-harness.mjs', out.output[0].code);
 const { evaluate } = await import('./.eval-harness.mjs');
-const SHAPE = { blue_box: ['rect', 0.09, 0.07], orange_plate: ['disc', 0.10], yellow_bowl: ['disc', 0.057], black_bowl: ['disc', 0.08], white_bowl: ['disc', 0.085] };
+const SHAPE = { blue_box: ['rect', 0.09, 0.07], orange_plate: ['disc', 0.10], yellow_bowl: ['disc', 0.057], black_bowl: ['disc', 0.08], white_bowl: ['disc', 0.085], white_plate: ['rect', 0.08, 0.08] };
 const DEFAULT_META = { 'pick up the apple and put it in the orange plate': ['apple', 'orange_plate'], 'pick up the pink block and put it in the blue box': ['pink_block', 'blue_box'],
   'pick up the orange and put it in the blue box': ['orange', 'blue_box'], 'pick up the green block and put it on the orange plate': ['green_block', 'orange_plate'] };
 const inTarget = (tgt, pose, p, margin) => {

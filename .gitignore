@@ -6,3 +6,5 @@ dist/
 inference/raw/
 inference/observations/eval/
 inference/observations/pick/
+inference/observations/x-*/
+__pycache__/

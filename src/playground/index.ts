@@ -27,7 +27,7 @@ const footprint = (kind: 'disc' | 'rect', a: number, b = 0) => (p: number[], t: 
 };
 const INSIDE: Record<string, (p: number[], t: Pose) => boolean> = {
   blue_box: footprint('rect', 0.09, 0.07), orange_plate: footprint('disc', 0.1), yellow_bowl: footprint('disc', 0.057),
-  black_bowl: footprint('disc', 0.08), white_bowl: footprint('disc', 0.085),
+  black_bowl: footprint('disc', 0.08), white_bowl: footprint('disc', 0.085), white_plate: footprint('rect', 0.08, 0.08),
 };
 
 const BASE = new URL(`${import.meta.env.BASE_URL}playground/`, window.location.href);
@@ -486,7 +486,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     const tgt = t.entry.target;
     if (t.rec && tgt && config.objects[tgt] && INSIDE[tgt]) {
       result.textContent = INSIDE[tgt](t.rec.final, config.objects[tgt])
-        ? `✓ The ${label(t.object)} landed in the ${label(tgt)}.`
+        ? `✓ The ${label(t.object)} landed ${/plate/.test(tgt) ? 'on' : 'in'} the ${label(tgt)}.`
         : `✗ The ${label(t.object)} missed the ${label(tgt)}.`;
     } else if (t.error) result.textContent = t.error;
   };
@@ -512,9 +512,13 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
       const pick = mk(uniq(entries.map((e) => e.object!)));
       const place = mk(uniq(entries.map((e) => e.target!)));
       const row = el('div', 'pg-pickplace');
-      row.append(el('span', '', 'Pick the'), pick, el('span', '', 'and place it in the'), place);
+      const prep = el('span', '', 'and place it in the');
+      row.append(el('span', '', 'Pick the'), pick, prep, place);
       list.append(row);
-      const update = () => choose(entries.find((e) => e.object === pick.value && e.target === place.value) ?? null);
+      const update = () => {
+        prep.textContent = `and place it ${/plate/.test(place.value) ? 'on' : 'in'} the`;
+        choose(entries.find((e) => e.object === pick.value && e.target === place.value) ?? null);
+      };
       pick.onchange = place.onchange = update;
       update();
     } else {
@@ -585,6 +589,11 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
       sim.paused = true;
       sim.reset();
       return view.captureObservation(w, h);
+    },
+    captureWrist: (size?: number) => {
+      sim.paused = true;
+      sim.reset();
+      return view.captureWrist(size);
     },
   };
 

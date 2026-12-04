@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Unlisted experiments page: linked from nowhere, not to be indexed. -->
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>OCELOT · lab</title>
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/bulma.min.css">
+  <link rel="stylesheet" href="/static/css/index.css">
+  <script type="module" src="/src/lab.ts"></script>
+  <style>
+    .lab-models { display: flex; gap: .5rem; justify-content: center; margin: 1rem 0 1.25rem; flex-wrap: wrap; }
+    .lab-models button { border: 1px solid #d0d4da; background: #fff; border-radius: 999px; padding: .35rem 1rem; cursor: pointer; font: inherit; }
+    .lab-models button.is-active { background: #222; color: #fff; border-color: #222; }
+    .lab-table td, .lab-table th { text-align: center; vertical-align: middle; }
+    .lab-table td.ok { color: #1a7f37; font-weight: 600; }
+    .lab-table td.bad { color: #b42318; }
+    .lab-note { color: #666; font-size: .9rem; }
+  </style>
+</head>
+<body>
+<section class="section">
+  <div class="container is-max-desktop">
+    <h1 class="title is-3 has-text-centered">Playground experiments (unlisted)</h1>
+    <p class="has-text-centered lab-note">
+      Plate destination + non-manipulated distractors (triceratops, mug). Classical pipeline for every model:
+      predicted 3D tracks &rarr; SE(3) poses &rarr; planned execution (no action head). Measured-anchor protocol,
+      5 seeds per task, endpoint correction on. The playground shows the best seed per task.
+    </p>
+    <div class="lab-models" id="lab-models"></div>
+    <div class="pg-root" id="playground-root">
+      <div class="pg-status">Loading…</div>
+    </div>
+    <h2 class="title is-5" style="margin-top:2rem">Success over 5 seeds</h2>
+    <div class="table-container"><table class="table is-fullwidth is-narrow lab-table" id="lab-table"></table></div>
+    <p class="lab-note" id="lab-foot"></p>
+  </div>
+</section>
+</body>
+</html>

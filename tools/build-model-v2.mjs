@@ -47,7 +47,11 @@ function loadTexturedObj(text) {
   return { positions: new Float32Array(P), uvs: new Float32Array(U), indices: new Uint32Array(I), before, minZ };
 }
 
-const spec = JSON.parse(fs.readFileSync(path.join(root, 'sim/objects_v2.json'), 'utf8'));
+// Variant builds: OBJECTS=sim/objects_v3.json MODEL=ocelot_tabletop_v3 PACK=objects_v3 node tools/build-model-v2.mjs
+const OBJECTS = process.env.OBJECTS ?? 'sim/objects_v2.json';
+const MODEL = process.env.MODEL ?? 'ocelot_tabletop_v2';
+const PACK = process.env.PACK ?? 'objects_v2';
+const spec = JSON.parse(fs.readFileSync(path.join(root, OBJECTS), 'utf8'));
 const mj = await loadMujoco();
 const FS = mj.FS;
 FS.mkdirTree('/work/assets');
@@ -121,7 +125,7 @@ if (exportDir) {
   console.log(`exported scene to ${exportDir}`);
 }
 mj.mj_saveModel(model, '/work/out.mjb', null);
-fs.writeFileSync(path.join(pub, 'ocelot_tabletop_v2.mjb'), FS.readFile('/work/out.mjb'));
+fs.writeFileSync(path.join(pub, `${MODEL}.mjb`), FS.readFile('/work/out.mjb'));
 console.log(`v2 physics: nq=${model.nq} nbody=${model.nbody} ngeom=${model.ngeom} nmesh=${model.nmesh}`);
 model.delete();
 
@@ -130,11 +134,11 @@ const posBytes = vOff * 12, uvBytes = vOff * 8;
 const bin = Buffer.alloc(posBytes + uvBytes + iOff * 4);
 let off = 0;
 for (const a of [...chunks.pos, ...chunks.uv, ...chunks.idx]) { Buffer.from(a.buffer, a.byteOffset, a.byteLength).copy(bin, off); off += a.byteLength; }
-fs.writeFileSync(path.join(pub, 'objects_v2.bin'), bin);
-fs.writeFileSync(path.join(pub, 'objects_v2.json'), JSON.stringify({
+fs.writeFileSync(path.join(pub, `${PACK}.bin`), bin);
+fs.writeFileSync(path.join(pub, `${PACK}.json`), JSON.stringify({
   format: 'ocelot-visual-pack/2', positions: { byteOffset: 0, count: vOff }, uvs: { byteOffset: posBytes, count: vOff },
   indices: { byteOffset: posBytes + uvBytes, count: iOff }, meshes,
 }));
 console.log(`object pack: ${meshes.length} meshes, ${vOff} verts (${(bin.length / 1e6).toFixed(2)} MB)`);
 execFileSync('uvx', ['--quiet', '--with', 'pillow', 'python', '-I', path.join(root, 'tools/convert-textures.py'), ...texJobs], { stdio: 'inherit' });
-fs.writeFileSync(path.join(root, 'sim/objects_v2.poses.json'), JSON.stringify(sceneObjects, null, 2));
+fs.writeFileSync(path.join(root, OBJECTS.replace(/\.json$/, '.poses.json')), JSON.stringify(sceneObjects, null, 2));

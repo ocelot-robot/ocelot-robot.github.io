@@ -17,19 +17,29 @@ await page.goto(`${url}?scene=${sceneId}`, { waitUntil: 'networkidle' });
 await page.locator('#playground-root').scrollIntoViewIfNeeded();
 await page.waitForSelector('#playground-root.is-ready', { timeout: 120000 });
 
-const obs = await page.evaluate(() => {
+const obs = await page.evaluate((wrist) => {
   const pg = window.__ocelotPlayground;
   const o = pg.capture();
   const c = document.createElement('canvas');
   c.width = o.width;
   c.height = o.height;
   c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(o.rgba), o.width, o.height), 0, 0);
-  return { png: c.toDataURL('image/png'), depth: Array.from(o.depth), calibration: o.calibration, config: pg.config };
-});
+  const out = { png: c.toDataURL('image/png'), depth: Array.from(o.depth), calibration: o.calibration, config: pg.config };
+  if (wrist) {
+    const w = pg.captureWrist(384);
+    const cw = document.createElement('canvas');
+    cw.width = w.width;
+    cw.height = w.height;
+    cw.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(w.rgba), w.width, w.height), 0, 0);
+    out.wrist = { png: cw.toDataURL('image/png'), calibration: w.calibration };
+  }
+  return out;
+}, process.env.WRIST === '1');
 await browser.close();
 
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'rgb.png'), Buffer.from(obs.png.split(',')[1], 'base64'));
+if (obs.wrist) fs.writeFileSync(path.join(outDir, 'wrist.png'), Buffer.from(obs.wrist.png.split(',')[1], 'base64'));
 
 // depth.npy (float32, H x W)
 const { width: W, height: H } = obs.calibration;
@@ -51,6 +61,7 @@ fs.writeFileSync(path.join(outDir, 'observation.json'), JSON.stringify({
   rgb: 'rgb.png',
   depth: { file: 'depth.npy', units: 'metres', convention: 'camera-frame z, OpenCV', invalid: 0 },
   camera: obs.calibration,
+  ...(obs.wrist ? { wrist: { rgb: 'wrist.png', camera: 'robosuite Panda eye_in_hand (hand, pos 0.05 0 0, fovy 75)', calibration: obs.wrist.calibration } } : {}),
   capturedAt: new Date().toISOString(),
 }, null, 2));
 

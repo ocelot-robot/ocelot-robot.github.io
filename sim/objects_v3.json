@@ -1,0 +1,103 @@
+{
+  "comment": "Scanned objects for scene v2. Positions are world-frame (robot base origin, table top z=0); z is filled in by the build from each mesh's lowest point. Licenses: Google Scanned Objects CC-BY 4.0 (via kevinzakka/mujoco_scanned_objects, MIT); YCB CC-BY 4.0 (via elpis-lab/YCB_Dataset, MIT). v3 adds a white square plate (third destination) and a toy triceratops (distractor).",
+  "objects": [
+    {
+      "name": "apple",
+      "source": "ycb",
+      "dir": "ycb/ycb/apple",
+      "visual": "textured.obj",
+      "texture": "texture_map.png",
+      "collision": "textured_coacd_",
+      "mass": 0.15,
+      "xy": [
+        0.44,
+        -0.22
+      ],
+      "yaw": 0
+    },
+    {
+      "name": "orange",
+      "source": "ycb",
+      "dir": "ycb/ycb/orange",
+      "visual": "textured.obj",
+      "texture": "texture_map.png",
+      "collision": "textured_coacd_",
+      "mass": 0.15,
+      "xy": [
+        0.42,
+        0.15
+      ],
+      "yaw": 0
+    },
+    {
+      "name": "blue_cup",
+      "source": "gso",
+      "dir": "gso/models/Cole_Hardware_Mug_Classic_Blue",
+      "visual": "model.obj",
+      "texture": "texture.png",
+      "collision": "model_collision_",
+      "mass": 0.3,
+      "xy": [
+        0.6,
+        0.06
+      ],
+      "yaw": 1.2
+    },
+    {
+      "name": "yellow_bowl",
+      "source": "gso",
+      "dir": "gso/models/Cole_Hardware_Bowl_Scirocco_YellowBlue",
+      "visual": "model.obj",
+      "texture": "texture.png",
+      "collision": "model_collision_",
+      "mass": 0.25,
+      "xy": [
+        0.63,
+        -0.19
+      ],
+      "yaw": 0
+    },
+    {
+      "name": "black_bowl",
+      "source": "gso",
+      "dir": "gso/models/Now_Designs_Bowl_Akita_Black",
+      "visual": "model.obj",
+      "texture": "texture.png",
+      "collision": "model_collision_",
+      "mass": 0.35,
+      "xy": [
+        0.72,
+        0.24
+      ],
+      "yaw": 0
+    },
+    {
+      "name": "white_plate",
+      "source": "gso",
+      "dir": "gso/models/Threshold_Salad_Plate_Square_Rim_Porcelain",
+      "visual": "model.obj",
+      "texture": "texture.png",
+      "collision": "model_collision_",
+      "mass": 0.4,
+      "xy": [
+        0.66,
+        -0.22
+      ],
+      "yaw": 0
+    },
+    {
+      "name": "triceratops",
+      "source": "gso",
+      "dir": "gso/models/Great_Dinos_Triceratops_Toy",
+      "visual": "model.obj",
+      "texture": "texture.png",
+      "collision": "model_collision_",
+      "mass": 0.1,
+      "xy": [
+        0.32,
+        0.3
+      ],
+      "yaw": 0.8
+    }
+  ]
+}
