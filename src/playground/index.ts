@@ -40,17 +40,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
 }
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
-/** Per-knot blend between two pose sequences (positions lerped, orientations slerped). */
-const blendPoses = (a: Pose[], b: Pose[], w: number): Pose[] =>
-  a.map((pa, k) => {
-    const pb = b[Math.min(k, b.length - 1)];
-    const qa = new THREE.Quaternion(pa.quat[1], pa.quat[2], pa.quat[3], pa.quat[0]);
-    const qb = new THREE.Quaternion(pb.quat[1], pb.quat[2], pb.quat[3], pb.quat[0]);
-    qa.slerp(qb, w);
-    return { pos: [0, 1, 2].map((i) => pa.pos[i] + (pb.pos[i] - pa.pos[i]) * w) as Vec3, quat: [qa.w, qa.x, qa.y, qa.z] };
-  });
-/** Stage 3 starts by morphing the stage-2 (raw) ghosts into the executed (corrected) motion over this long. */
-const MORPH_S = 1.5;
+
 const clamp01 = (u: number) => Math.min(Math.max(u, 0), 1);
 const deg = THREE.MathUtils.degToRad;
 
@@ -149,7 +139,9 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     object: string;
     initial: Pose;
     fits: RigidFit[];
+    /** Object poses shown in stages 2 and 3 (endpoint-corrected when `snapped`). */
     rawPoses: Pose[];
+    snapped: boolean;
     execPoses: Pose[] | null;
     plan: Execution | null;
     rec: Recording | null;
@@ -178,7 +170,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
 
   const prepare = async (entry: Entry): Promise<Task> => {
     const pred = await loadPrediction(BASE, config.id, entry.file);
-    const world = pointsInWorld(pred);
+    let world = pointsInWorld(pred);
     setQpos(settled);
     const c0 = [0, 1, 2].map((i) => world.reduce((a, tr) => a + tr[0][i], 0) / world.length);
     const x = sim.data.xpos as Float64Array, q = sim.data.xquat as Float64Array;
@@ -188,12 +180,24 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     });
     const b = sim.id('body', object);
     const initial: Pose = { pos: [x[3 * b], x[3 * b + 1], x[3 * b + 2]], quat: [q[4 * b], q[4 * b + 1], q[4 * b + 2], q[4 * b + 3]] };
-    const { fits } = fitTrajectoryRansac(world);
-    const rawPoses = objectPoses(fits, initial);
+    let { fits } = fitTrajectoryRansac(world);
+    let rawPoses = objectPoses(fits, initial);
+    // Endpoint depth correction (the real-robot runtime's, also used for execution) is applied ONCE here, so the tracks,
+    // the object poses and the robot all show the same, executed motion. Each knot's points move by that knot's
+    // correction offset (the rotation is unchanged, so R p + t' = (R p + t) + (t' - t)).
+    let snapped = false;
+    if (canExecute(object)) {
+      const sn = snapEndpoint(sim, pred, world, fits, rawPoses, object);
+      if (!('error' in sn)) {
+        const shift = sn.fits.map((f, k) => [0, 1, 2].map((i) => f.t[i] - fits[k].t[i]));
+        world = world.map((tr) => tr.map((p, k) => [p[0] + shift[k][0], p[1] + shift[k][1], p[2] + shift[k][2]] as Vec3));
+        [fits, rawPoses, snapped] = [sn.fits, sn.poses, true];
+      }
+    }
     const box = new THREE.Box3();
     for (const tr of world) for (const p of tr) box.expandByPoint(new THREE.Vector3(...p));
     const t: Task = {
-      entry, pred, world, object, initial, fits, rawPoses, execPoses: null, plan: null, rec: null, error: null,
+      entry, pred, world, object, initial, fits, rawPoses, execPoses: null, plan: null, rec: null, error: null, snapped,
       frameT: [], firstFollow: 0, pathCenter: box.getCenter(new THREE.Vector3()), pathExtent: box.getSize(new THREE.Vector3()).length(),
     };
     view.tracks.setTracks(world);
@@ -250,10 +254,8 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
       return;
     }
     setQpos(settled);
-    let poses = t.rawPoses, motion = t.fits;
-    const snap = snapEndpoint(sim, t.pred, t.world, t.fits, t.rawPoses, t.object);
-    if (!('error' in snap)) [poses, motion] = [snap.poses, snap.fits];
-    const plan = planPickPlace(sim, t.object, poses, { place: poses === t.rawPoses, motion });
+    const poses = t.rawPoses, motion = t.fits; // already endpoint-corrected in prepare()
+    const plan = planPickPlace(sim, t.object, poses, { place: !t.snapped, motion });
     if ('error' in plan) {
       t.error = plan.error;
       return;
@@ -337,13 +339,9 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
         stageLabel.textContent = task.error ?? '';
         return;
       }
-      setGhosts(true); // keep the stage-2 ghost meshes; move them toward the executed motion
+      setGhosts(true); // the same (executed) motion as stage 2
+      view.ghosts.setPoses(task.rawPoses);
       view.ghosts.group.visible = true;
-      const exec = task.execPoses ?? task.rawPoses;
-      const sameLen = exec.length === task.rawPoses.length;
-      const w = sameLen ? smooth(clamp01((S - D_TRACKS - D_POSES) / MORPH_S)) : 1;
-      if (sameLen) view.ghosts.setPoses(blendPoses(task.rawPoses, exec, w));
-      else setGhosts(false);
       const i = frameAt(S - D_TRACKS - D_POSES);
       setQpos(task.rec.qpos[i]);
       const si = task.rec.seg[i];
