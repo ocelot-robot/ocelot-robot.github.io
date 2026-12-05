@@ -4,6 +4,7 @@ const MODELS: { id: string; name: string; ckpt: string }[] = [
   { id: 'released', name: 'Released', ckpt: 'ctrl-lgoff c6' },
   { id: 'libero_ft', name: 'LIBERO fine-tune', ckpt: 'ft-ctrl-lgoff c9, front + wrist camera' },
   { id: 'robotwin_ft', name: 'RoboTwin fine-tune', ckpt: 'ctrl-lgoff-rtdemo-ft c4' },
+  { id: 'grounding_c5', name: 'Grounding-only fine-tune', ckpt: 'ft-web-lgoff-g90-noact c5: LIBERO-90 + grounding set + counterfactual twins, no action head, ~635k samples' },
 ];
 const LABEL: Record<string, string> = { black_bowl: 'patterned bowl', blue_box: 'blue box', white_plate: 'white plate', pink_block: 'pink block' };
 const label = (n: string) => LABEL[n] ?? n.replace('_', ' ');
