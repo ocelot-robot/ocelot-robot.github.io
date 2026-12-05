@@ -1,0 +1,60 @@
+{
+  "sceneId": "x-7855d65119d3/h5/grounding_c5",
+  "predictions": [
+    {
+      "instruction": "pick up the apple and put it in the patterned bowl",
+      "file": "pick-up-the-apple-and-put-it-in-the-patterned-bowl.json",
+      "object": "apple",
+      "target": "black_bowl"
+    },
+    {
+      "instruction": "pick up the apple and put it in the blue box",
+      "file": "pick-up-the-apple-and-put-it-in-the-blue-box.json",
+      "object": "apple",
+      "target": "blue_box"
+    },
+    {
+      "instruction": "pick up the apple and put it on the white plate",
+      "file": "pick-up-the-apple-and-put-it-on-the-white-plate.json",
+      "object": "apple",
+      "target": "white_plate"
+    },
+    {
+      "instruction": "pick up the orange and put it in the patterned bowl",
+      "file": "pick-up-the-orange-and-put-it-in-the-patterned-bowl.json",
+      "object": "orange",
+      "target": "black_bowl"
+    },
+    {
+      "instruction": "pick up the orange and put it in the blue box",
+      "file": "pick-up-the-orange-and-put-it-in-the-blue-box.json",
+      "object": "orange",
+      "target": "blue_box"
+    },
+    {
+      "instruction": "pick up the orange and put it on the white plate",
+      "file": "pick-up-the-orange-and-put-it-on-the-white-plate.json",
+      "object": "orange",
+      "target": "white_plate"
+    },
+    {
+      "instruction": "pick up the pink block and put it in the patterned bowl",
+      "file": "pick-up-the-pink-block-and-put-it-in-the-patterned-bowl.json",
+      "object": "pink_block",
+      "target": "black_bowl"
+    },
+    {
+      "instruction": "pick up the pink block and put it in the blue box",
+      "file": "pick-up-the-pink-block-and-put-it-in-the-blue-box.json",
+      "object": "pink_block",
+      "target": "blue_box"
+    },
+    {
+      "instruction": "pick up the pink block and put it on the white plate",
+      "file": "pick-up-the-pink-block-and-put-it-on-the-white-plate.json",
+      "object": "pink_block",
+      "target": "white_plate"
+    }
+  ],
+  "ui": "pick-place"
+}

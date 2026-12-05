@@ -18,6 +18,7 @@
     .lab-table td, .lab-table th { text-align: center; vertical-align: middle; }
     .lab-table td.ok { color: #1a7f37; font-weight: 600; }
     .lab-table td.bad { color: #b42318; }
+    .lab-table td.cur { outline: 2px solid #222; outline-offset: -2px; }
     .lab-note { color: #666; font-size: .9rem; }
   </style>
 </head>
@@ -26,15 +27,19 @@
   <div class="container is-max-desktop">
     <h1 class="title is-3 has-text-centered">Playground experiments (unlisted)</h1>
     <p class="has-text-centered lab-note">
-      Plate destination + non-manipulated distractors (triceratops, mug). Classical pipeline for every model:
-      predicted 3D tracks &rarr; SE(3) poses &rarr; planned execution (no action head). Measured-anchor protocol,
-      5 seeds per task, endpoint correction on. The playground shows the best seed per task.
+      Classical pipeline for every model: predicted 3D tracks &rarr; SE(3) poses &rarr; planned execution (no action head).
+      Measured-anchor protocol, 5 seeds per task, endpoint correction on. Fixed lab layout: 3 objects, 3 destinations,
+      2 distractors (best seed shown). Hard layouts: all 10 objects shuffled, incl. look-alikes (green block, yellow bowl);
+      every seed is browsable.
     </p>
+    <div class="lab-models" id="lab-layouts"></div>
+    <p class="has-text-centered lab-note" id="lab-hard-sum"></p>
     <div class="lab-models" id="lab-models"></div>
+    <div class="lab-models" id="lab-seeds"></div>
     <div class="pg-root" id="playground-root">
       <div class="pg-status">Loading…</div>
     </div>
-    <h2 class="title is-5" style="margin-top:2rem">Success over 5 seeds</h2>
+    <h2 class="title is-5" style="margin-top:2rem">Success over 5 seeds (this layout)</h2>
     <div class="table-container"><table class="table is-fullwidth is-narrow lab-table" id="lab-table"></table></div>
     <p class="lab-note" id="lab-foot"></p>
   </div>

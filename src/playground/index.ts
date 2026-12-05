@@ -60,7 +60,7 @@ function bulletWarp(u: number): number {
 }
 
 /** Mount the interactive playground into `root` (the 16:9 viewport element). */
-export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-apple-pink'): Promise<void> {
+export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-apple-pink', predictionsId?: string): Promise<void> {
   const status = root.querySelector<HTMLElement>('.pg-status');
   const setStatus = (t: string) => status && (status.textContent = t);
 
@@ -165,11 +165,12 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
 
   const total = () => D_TRACKS + D_POSES + (task?.frameT.length ? task.frameT[task.frameT.length - 1] : 0);
 
-  const index = await loadPredictionIndex(BASE, config.id).catch(() => null);
+  const predId = predictionsId ?? config.id;
+  const index = await loadPredictionIndex(BASE, predId).catch(() => null);
   const entries = (index?.predictions ?? []) as Entry[];
 
   const prepare = async (entry: Entry): Promise<Task> => {
-    const pred = await loadPrediction(BASE, config.id, entry.file);
+    const pred = await loadPrediction(BASE, predId, entry.file);
     let world = pointsInWorld(pred);
     setQpos(settled);
     const c0 = [0, 1, 2].map((i) => world.reduce((a, tr) => a + tr[0][i], 0) / world.length);
@@ -213,7 +214,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
    * on this scene): frames are MuJoCo states, so stage 3 shows exactly what that pipeline did.
    */
   const loadExecution = async (t: Task, file: string) => {
-    const ex = await fetch(new URL(`predictions/${config.id}/${file}`, BASE)).then((r) => r.json());
+    const ex = await fetch(new URL(`predictions/${predId}/${file}`, BASE)).then((r) => r.json());
     const fps: number = ex.fps;
     const segs: { label: string; start: number }[] = ex.segments;
     const qpos: Float64Array[] = ex.qpos.map((q: number[]) => Float64Array.from(q));
