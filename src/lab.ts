@@ -10,8 +10,8 @@ const HARD = ['h1', 'h2', 'h3', 'h4', 'h5'];
 const HARD_MODELS = ['released', 'grounding_c5'];
 const LABEL: Record<string, string> = { black_bowl: 'patterned bowl', blue_box: 'blue box', white_plate: 'white plate', pink_block: 'pink block' };
 const label = (n: string) => LABEL[n] ?? n.replace('_', ' ');
-const SHORT: Record<string, string> = { 'wrong object': 'obj', 'wrong destination': 'dest', execution: 'exec' };
-type Row = { object: string; target: string; successes: number; runs: number; seeds?: { seed: number; success: boolean; failure: string }[] };
+const SHORT: Record<string, string> = { 'wrong object': 'obj', 'wrong destination': 'dest', execution: 'exec', 'wrong rotation': 'rot' };
+type Row = { instruction?: string; object: string; target: string | null; successes: number; runs: number; seeds?: { seed: number; success: boolean; failure: string; detail?: string }[] };
 type Results = { model: string; results: Row[] };
 
 async function results(path: string): Promise<Results | null> {
@@ -50,12 +50,18 @@ async function main() {
     const [a, b] = hardAll[i].map((r) => total(r)[0]);
     pill(lays, `Hard ${i + 1} · ${a} vs ${b}`, layout === h, () => go({ layout: h, seed: '' }), 'released vs grounding-only, out of 45');
   });
+  const rotAll = await Promise.all(HARD_MODELS.map((m) => results(`rot/${m}`)));
+  if (rotAll.every(Boolean)) {
+    const [a, b] = rotAll.map((r) => total(r)[0]);
+    pill(lays, `Rotation tasks · ${a} vs ${b}`, layout === 'rot', () => go({ layout: 'rot', seed: '' }), `released vs grounding-only, out of ${total(rotAll[0])[1]}`);
+  }
   const sum = HARD_MODELS.map((_, j) => hardAll.reduce((a, r) => [a[0] + total(r[j])[0], a[1] + total(r[j])[1]], [0, 0]));
   document.getElementById('lab-hard-sum')!.textContent =
     `All hard layouts: Released ${sum[0][0]}/${sum[0][1]}, Grounding-only fine-tune ${sum[1][0]}/${sum[1][1]}.`;
 
   // Model row.
-  const all = hard ? hardAll[HARD.indexOf(layout)] : fixedAll;
+  const rotation = layout === 'rot';
+  const all = rotation ? rotAll : hard ? hardAll[HARD.indexOf(layout)] : fixedAll;
   const nav = document.getElementById('lab-models')!;
   ids.forEach((id, i) => {
     const m = MODELS.find((x) => x.id === id)!;
@@ -76,21 +82,23 @@ async function main() {
   const table = document.getElementById('lab-table')!;
   const shown = ids.filter((_, i) => all[i]);
   const seedHead = hard ? seeds.map((s) => `<th>s${s}</th>`).join('') : '';
-  const head = `<thead><tr><th>Pick</th><th>Place</th>${shown.map((id) => `<th>${MODELS.find((m) => m.id === id)!.name}</th>`).join('')}${seedHead}</tr></thead>`;
+  const first = rotation ? '<th>Task</th>' : '<th>Pick</th><th>Place</th>';
+  const head = `<thead><tr>${first}${shown.map((id) => `<th>${MODELS.find((m) => m.id === id)!.name}</th>`).join('')}${seedHead}</tr></thead>`;
   const rows = cur.results.map((r) => {
     const cells = shown.map((id) => {
-      const x = all[ids.indexOf(id)]!.results.find((y) => y.object === r.object && y.target === r.target)!;
+      const x = all[ids.indexOf(id)]!.results.find((y) => (rotation ? y.instruction === r.instruction : y.object === r.object && y.target === r.target))!;
       return `<td class="${x.successes ? 'ok' : 'bad'}">${x.successes}/${x.runs}</td>`;
     });
     const per = hard
-      ? r.seeds!.map((s) => `<td class="${s.success ? 'ok' : 'bad'}${s.seed === seed ? ' cur' : ''}" title="${s.failure || 'success'}">${s.success ? '✓' : '✗ ' + SHORT[s.failure]}</td>`).join('')
+      ? r.seeds!.map((s) => `<td class="${s.success ? 'ok' : 'bad'}${s.seed === seed ? ' cur' : ''}" title="${[s.failure || 'success', s.detail].filter(Boolean).join(': ')}">${s.success ? '✓' : '✗ ' + SHORT[s.failure]}</td>`).join('')
       : '';
-    return `<tr><td>${label(r.object)}</td><td>${label(r.target)}</td>${cells.join('')}${per}</tr>`;
+    const lead = rotation ? `<td style="text-align:left">${r.instruction}</td>` : `<td>${label(r.object)}</td><td>${label(r.target!)}</td>`;
+    return `<tr>${lead}${cells.join('')}${per}</tr>`;
   });
   table.innerHTML = head + `<tbody>${rows.join('')}</tbody>`;
   const m = MODELS.find((x) => x.id === model)!;
   document.getElementById('lab-foot')!.textContent = hard
-    ? `Playground: ${m.name} · ${m.ckpt} · hard layout ${layout.slice(1)}, seed ${seed}. obj = picked the wrong object, dest = wrong destination, exec = execution failure.`
+    ? `Playground: ${m.name} · ${m.ckpt} · ${rotation ? 'rotation tasks' : `hard layout ${layout.slice(1)}`}, seed ${seed}. obj = wrong object, ${rotation ? 'rot = rotation not achieved (hover for the measured angle)' : 'dest = wrong destination'}, exec = execution failure.`
     : `Playground: ${m.name} · ${m.ckpt}. Best seed per task.`;
 
   const root = document.getElementById('playground-root')!;

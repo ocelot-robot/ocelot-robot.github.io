@@ -1,0 +1,240 @@
+{
+  "model": "grounding_c5",
+  "layout": "rot",
+  "results": [
+    {
+      "instruction": "rotate the banana by 90 degrees",
+      "object": "banana",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 113\u00b0, tipped over, moved 18 cm"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 20\u00b0, tipped over, moved 22 cm"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 6\u00b0, moved 20 cm"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 16\u00b0, tipped over, moved 26 cm"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 148\u00b0, tipped over, moved 36 cm"
+        }
+      ]
+    },
+    {
+      "instruction": "turn the banana around",
+      "object": "banana",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 3\u00b0, tipped over, moved 22 cm"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 1\u00b0, moved 25 cm"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 19\u00b0, tipped over, moved 24 cm"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 2\u00b0, moved 28 cm"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 17\u00b0, tipped over, moved 25 cm"
+        }
+      ]
+    },
+    {
+      "instruction": "rotate the pink block by 45 degrees",
+      "object": "pink_block",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 0\u00b0, moved 37 cm"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 1\u00b0, moved 38 cm"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 8\u00b0, moved 37 cm"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 13\u00b0, moved 42 cm"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 5\u00b0, moved 39 cm"
+        }
+      ]
+    },
+    {
+      "instruction": "rotate the blue box by 90 degrees",
+      "object": "blue_box",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 2\u00b0"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 1\u00b0"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 4\u00b0"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "execution",
+          "detail": "execution: Follow predicted object motion: target out of reach (1.6 cm IK error)"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 0\u00b0, moved 11 cm"
+        }
+      ]
+    },
+    {
+      "instruction": "turn the mug so its handle faces the robot",
+      "object": "blue_cup",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 108\u00b0 from the robot, tipped over"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 93\u00b0 from the robot, tipped over"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 138\u00b0 from the robot, tipped over"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "execution",
+          "detail": "execution: Retreat: target out of reach (1.1 cm IK error)"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 127\u00b0 from the robot, tipped over"
+        }
+      ]
+    },
+    {
+      "instruction": "pour the mug into the patterned bowl",
+      "object": "blue_cup",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 20\u00b0 over the patterned bowl"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 19\u00b0 over the patterned bowl"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 20\u00b0 over the patterned bowl"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 20\u00b0 over the patterned bowl"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 21\u00b0 over the patterned bowl"
+        }
+      ]
+    }
+  ]
+}

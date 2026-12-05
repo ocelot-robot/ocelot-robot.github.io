@@ -16,4 +16,4 @@ fetch() { # repo commit dest paths...
 fetch kevinzakka/mujoco_scanned_objects 6ff8d275cebfd5b47e49685e3cfbe64b20e49a3c gso \
   models/Cole_Hardware_Mug_Classic_Blue models/Cole_Hardware_Bowl_Scirocco_YellowBlue models/Now_Designs_Bowl_Akita_Black \
   models/Threshold_Salad_Plate_Square_Rim_Porcelain models/Great_Dinos_Triceratops_Toy
-fetch elpis-lab/YCB_Dataset 9e8c6488a2ff673d9aa48a91492fb89423c1b106 ycb ycb/apple ycb/orange
+fetch elpis-lab/YCB_Dataset 9e8c6488a2ff673d9aa48a91492fb89423c1b106 ycb ycb/apple ycb/orange ycb/banana

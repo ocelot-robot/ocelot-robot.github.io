@@ -1,0 +1,69 @@
+{
+  "sceneId": "x-7855d65119d3/rot/released",
+  "predictions": [
+    {
+      "instruction": "rotate the banana by 90 degrees",
+      "file": "rotate-the-banana-by-90-degrees.json",
+      "object": "banana",
+      "check": {
+        "type": "yaw",
+        "deg": 90,
+        "tol": 30,
+        "period": 180
+      }
+    },
+    {
+      "instruction": "turn the banana around",
+      "file": "turn-the-banana-around.json",
+      "object": "banana",
+      "check": {
+        "type": "yaw",
+        "deg": 180,
+        "tol": 45
+      }
+    },
+    {
+      "instruction": "rotate the pink block by 45 degrees",
+      "file": "rotate-the-pink-block-by-45-degrees.json",
+      "object": "pink_block",
+      "check": {
+        "type": "yaw",
+        "deg": 45,
+        "tol": 20,
+        "period": 90
+      }
+    },
+    {
+      "instruction": "rotate the blue box by 90 degrees",
+      "file": "rotate-the-blue-box-by-90-degrees.json",
+      "object": "blue_box",
+      "check": {
+        "type": "yaw",
+        "deg": 90,
+        "tol": 30,
+        "period": 180
+      }
+    },
+    {
+      "instruction": "turn the mug so its handle faces the robot",
+      "file": "turn-the-mug-so-its-handle-faces-the-robot.json",
+      "object": "blue_cup",
+      "check": {
+        "type": "face",
+        "dir": "robot"
+      }
+    },
+    {
+      "instruction": "pour the mug into the patterned bowl",
+      "file": "pour-the-mug-into-the-patterned-bowl.json",
+      "object": "blue_cup",
+      "check": {
+        "type": "pour",
+        "target": "black_bowl",
+        "minTilt": 60,
+        "radius": 0.15
+      }
+    }
+  ],
+  "ui": "pick-place"
+}

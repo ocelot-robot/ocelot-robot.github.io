@@ -11,12 +11,23 @@ import type { Pose } from '../data/types';
 import { PandaIK, topDown } from './ik';
 import { apply, matMul3, type RigidFit } from '../geometry/se3';
 
-/** Objects the simplified executor can grasp top-down: grasp height above the object origin's base. */
-const GRASPABLE: Record<string, { tcpZ: (pose: Pose) => number; yawFromObject: boolean }> = {
+/**
+ * Objects the simplified executor can grasp top-down. tcpZ: grasp height. Optional object-frame grasp: `local` is the
+ * grasp point's (x, y) offset in the object frame, `close` the finger-closing direction (object-frame angle) and `sym`
+ * the grasp's symmetry period (the wrist yaw nearest home among close + 90deg + k * sym is used).
+ */
+interface Grasp { tcpZ: (pose: Pose) => number; yawFromObject: boolean; local?: [number, number]; close?: number; sym?: number }
+const GRASPABLE: Record<string, Grasp> = {
   apple: { tcpZ: (p) => p.pos[2], yawFromObject: false },
   orange: { tcpZ: (p) => p.pos[2], yawFromObject: false },
   pink_block: { tcpZ: (p) => p.pos[2] + 0.004, yawFromObject: true },
   green_block: { tcpZ: (p) => p.pos[2] + 0.004, yawFromObject: true },
+  // YCB banana: across its middle (long axis = object y).
+  banana: { tcpZ: (p) => p.pos[2] + 0.002, yawFromObject: true, local: [0.008, 0], close: 0, sym: Math.PI },
+  // GSO mug: pinch the rim wall on the side (body axis at x = -0.017, radius ~0.062, rim at z = 0.095; handle at +x).
+  blue_cup: { tcpZ: (p) => p.pos[2] + 0.078, yawFromObject: true, local: [-0.017, 0.058], close: Math.PI / 2, sym: Math.PI },
+  // Blue box: pinch the +x short wall (x = 0.087, wall top at z = 0.07).
+  blue_box: { tcpZ: (p) => p.pos[2] + 0.052, yawFromObject: true, local: [0.087, 0], close: 0, sym: Math.PI },
 };
 
 export const canExecute = (object: string) => object in GRASPABLE;
@@ -54,22 +65,30 @@ export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[], opt
     const homeR = ik.fk(home).R;
     const homeYaw = Math.atan2(homeR[3], homeR[0]);
     let yaw = homeYaw;
+    const objYaw = yawOf(poses[0].quat);
     if (g.yawFromObject) {
-      const base = yawOf(poses[0].quat);
-      const cands = [0, 1, 2, 3].map((k) => base + (k * Math.PI) / 2);
+      // Hand y (the finger-closing axis) is at hand yaw - 90deg.
+      const base = g.close !== undefined ? objYaw + g.close + Math.PI / 2 : objYaw;
+      const sym = g.sym ?? Math.PI / 2;
+      const cands = [0, 1, 2, 3].map((k) => base + k * sym);
       const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
       yaw = cands.reduce((b, c) => (Math.abs(wrap(c - homeYaw)) < Math.abs(wrap(b - homeYaw)) ? c : b));
     }
     const R = topDown(yaw);
     const p0 = poses[0].pos;
-    const grasp = [p0[0], p0[1], g.tcpZ(poses[0])];
+    const [lx, ly] = g.local ?? [0, 0];
+    const c0 = Math.cos(objYaw), s0 = Math.sin(objYaw);
+    const grasp = [p0[0] + c0 * lx - s0 * ly, p0[1] + s0 * lx + c0 * ly, g.tcpZ(poses[0])];
     const offset = [grasp[0] - p0[0], grasp[1] - p0[1], grasp[2] - p0[2]];
     const above = (p: number[], dz: number) => [p[0], p[1], p[2] + dz];
 
     const segs: Segment[] = [];
     let q = home;
+    // Hand orientation for reach(): the grasp orientation until the carry, then the carry's last orientation, so
+    // placing / retreating keeps whatever rotation the object was given.
+    let Rcur = R;
     const reach = (label: string, target: number[], grip: number, dur: number) => {
-      const r = ik.solve(target, R, q);
+      const r = ik.solve(target, Rcur, q);
       if (r.posErr > 0.01) throw new Error(`${label}: target out of reach (${(r.posErr * 100).toFixed(1)} cm IK error)`);
       q = r.q;
       segs.push({ label, q, grip, dur });
@@ -82,7 +101,8 @@ export function planPickPlace(sim: MujocoSim, object: string, poses: Pose[], opt
       if (opts.motion) {
         const { R: Rk, t: tk } = opts.motion[k];
         const tcp = apply(Rk, tk, grasp as [number, number, number]);
-        const r = ik.solve(tcp, matMul3(Rk, R), q);
+        Rcur = matMul3(Rk, R);
+        const r = ik.solve(tcp, Rcur, q);
         if (r.posErr > 0.01) throw new Error(`Follow predicted object motion: target out of reach (${(r.posErr * 100).toFixed(1)} cm IK error)`);
         q = r.q;
         segs.push({ label: 'Follow predicted object motion', q, grip: CLOSED, dur: 3.6 / (K - 1) });

@@ -1,0 +1,240 @@
+{
+  "model": "released",
+  "layout": "rot",
+  "results": [
+    {
+      "instruction": "rotate the banana by 90 degrees",
+      "object": "banana",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 5\u00b0"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 5\u00b0"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 18\u00b0"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 29\u00b0, tipped over, moved 19 cm"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 22\u00b0"
+        }
+      ]
+    },
+    {
+      "instruction": "turn the banana around",
+      "object": "banana",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 4\u00b0"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 5\u00b0"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 16\u00b0"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 49\u00b0, tipped over, moved 19 cm"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 27\u00b0"
+        }
+      ]
+    },
+    {
+      "instruction": "rotate the pink block by 45 degrees",
+      "object": "pink_block",
+      "target": null,
+      "successes": 2,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 1\u00b0"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 3\u00b0"
+        },
+        {
+          "seed": 2,
+          "success": true,
+          "failure": "",
+          "detail": "turned 54\u00b0"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "turned 9\u00b0, moved 19 cm"
+        },
+        {
+          "seed": 4,
+          "success": true,
+          "failure": "",
+          "detail": "turned 38\u00b0"
+        }
+      ]
+    },
+    {
+      "instruction": "rotate the blue box by 90 degrees",
+      "object": "blue_box",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong object",
+          "detail": ""
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong object",
+          "detail": ""
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong object",
+          "detail": ""
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong object",
+          "detail": ""
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong object",
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "instruction": "turn the mug so its handle faces the robot",
+      "object": "blue_cup",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 69\u00b0 from the robot"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 66\u00b0 from the robot"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 71\u00b0 from the robot"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 78\u00b0 from the robot"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "handle 60\u00b0 from the robot"
+        }
+      ]
+    },
+    {
+      "instruction": "pour the mug into the patterned bowl",
+      "object": "blue_cup",
+      "target": null,
+      "successes": 0,
+      "runs": 5,
+      "seeds": [
+        {
+          "seed": 0,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 0\u00b0 over the patterned bowl"
+        },
+        {
+          "seed": 1,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 0\u00b0 over the patterned bowl"
+        },
+        {
+          "seed": 2,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 0\u00b0 over the patterned bowl"
+        },
+        {
+          "seed": 3,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 26\u00b0 over the patterned bowl"
+        },
+        {
+          "seed": 4,
+          "success": false,
+          "failure": "wrong rotation",
+          "detail": "tilted 0\u00b0 over the patterned bowl"
+        }
+      ]
+    }
+  ]
+}

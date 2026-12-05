@@ -12,6 +12,8 @@ export interface Recording {
   seg: number[];
   /** Object position at each frame. */
   objPath: number[][];
+  /** Object orientation (w, x, y, z) at each frame. */
+  objQuat: number[][];
   final: number[];
 }
 
@@ -19,6 +21,7 @@ export function recordExecution(sim: MujocoSim, plan: Execution, object: string,
   const body = sim.id('body', object);
   const qpos = sim.data.qpos as Float64Array;
   const xpos = sim.data.xpos as Float64Array;
+  const xquat = sim.data.xquat as Float64Array;
   const starts: number[] = [];
   plan.segments.reduce((acc, s) => (starts.push(acc), acc + s.dur), 0);
   const segAt = (t: number) => {
@@ -26,7 +29,7 @@ export function recordExecution(sim: MujocoSim, plan: Execution, object: string,
     while (i < starts.length - 1 && t >= starts[i + 1]) i++;
     return i;
   };
-  const rec: Recording = { fps, qpos: [], seg: [], objPath: [], final: [] };
+  const rec: Recording = { fps, qpos: [], seg: [], objPath: [], objQuat: [], final: [] };
   let done = false;
   const t0 = sim.time;
   runExecution(sim, plan, object, () => {}, () => (done = true));
@@ -41,6 +44,7 @@ export function recordExecution(sim: MujocoSim, plan: Execution, object: string,
       rec.qpos.push(qpos.slice());
       rec.seg.push(segAt(t));
       rec.objPath.push([xpos[3 * body], xpos[3 * body + 1], xpos[3 * body + 2]]);
+      rec.objQuat.push([xquat[4 * body], xquat[4 * body + 1], xquat[4 * body + 2], xquat[4 * body + 3]]);
     }
     if (done && t > plan.duration + 0.9) break; // ~0.5 s after the controller finishes: let the object settle
     sim.advance(h);

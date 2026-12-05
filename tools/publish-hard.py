@@ -17,14 +17,17 @@ for line in Path(eval_txt).read_text().splitlines():
     parts = line.split(" | ")
     if len(parts) < 3:
         continue
-    lay = re.search(r"/(h\d+)/", parts[0]).group(1)
+    lay = re.search(r"/(h\d+|rot)/", parts[0]).group(1)
     seed = int(re.search(r"/s(\d+)/predictions/", parts[0]).group(1))
     r = parts[2]
     ok = r.startswith("SUCCESS")
-    kind = "" if ok else ("wrong object" if "points on" in r else ("wrong destination" if "pred_end_in=n" in r else "execution"))
-    outcome[(lay, seed, parts[1])] = (ok, kind)
+    rotation = any(w in r for w in ("turned", "handle", "tilted"))
+    kind = "" if ok else ("wrong object" if "points on" in r else ("wrong destination" if "pred_end_in=n" in r else
+                          ("wrong rotation" if rotation else "execution")))
+    detail = r[7:].strip() if rotation or "execution:" in r else ""
+    outcome[(lay, seed, parts[1])] = (ok, kind, detail)
 
-layouts = sorted({k[0] for k in outcome}, key=lambda h: int(h[1:]))
+layouts = sorted({k[0] for k in outcome})
 for lay in layouts:
     out = Path("public/playground/predictions") / token / lay / model
     shutil.rmtree(out, ignore_errors=True)
@@ -40,7 +43,8 @@ for lay in layouts:
     results = []
     for e in first:
         per = [outcome[(lay, s, e["instruction"])] for s in seeds]
-        results.append({"object": e["object"], "target": e["target"], "successes": sum(o for o, _ in per), "runs": len(per),
-                        "seeds": [{"seed": s, "success": o, "failure": k} for s, (o, k) in zip(seeds, per)]})
+        results.append({"instruction": e["instruction"], "object": e["object"], "target": e.get("target"),
+                        "successes": sum(o for o, _, _ in per), "runs": len(per),
+                        "seeds": [{"seed": s, "success": o, "failure": k, "detail": d} for s, (o, k, d) in zip(seeds, per)]})
     (out / "results.json").write_text(json.dumps({"model": model, "layout": lay, "results": results}, indent=2))
     print(f"{lay}/{model}: {sum(r['successes'] for r in results)}/{sum(r['runs'] for r in results)}")

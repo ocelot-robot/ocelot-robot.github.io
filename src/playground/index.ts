@@ -12,6 +12,7 @@ import { canExecute, planPickPlace, type Execution } from './exec/PickPlace';
 import { snapEndpoint } from './exec/endpointSnap';
 import { recordExecution, type Recording } from './exec/record';
 import './playground.css';
+import { checkRotation, type RotationCheck } from './exec/rotationCheck';
 
 /** How objects are named in the instructions (body names are internal). */
 const LABEL: Record<string, string> = { black_bowl: 'patterned bowl', blue_cup: 'mug' };
@@ -131,7 +132,7 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
   root.append(topLeft, panel, timeline, tooltip);
 
   // ---- Per-task state ----
-  type Entry = { instruction: string; file: string; object?: string; target?: string | null; execution?: string };
+  type Entry = { instruction: string; file: string; object?: string; target?: string | null; execution?: string; check?: RotationCheck };
   interface Task {
     entry: Entry;
     pred: Prediction;
@@ -187,7 +188,8 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     // the object poses and the robot all show the same, executed motion. Each knot's points move by that knot's
     // correction offset (the rotation is unchanged, so R p + t' = (R p + t) + (t' - t)).
     let snapped = false;
-    if (canExecute(object)) {
+    // No endpoint correction for pouring: the mug is not put down at the end of its motion.
+    if (canExecute(object) && entry.check?.type !== 'pour') {
       const sn = snapEndpoint(sim, pred, world, fits, rawPoses, object);
       if (!('error' in sn)) {
         const shift = sn.fits.map((f, k) => [0, 1, 2].map((i) => f.t[i] - fits[k].t[i]));
@@ -225,14 +227,17 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     });
     const b = sim.id('body', t.object);
     const x = sim.data.xpos as Float64Array;
+    const xq = sim.data.xquat as Float64Array;
+    const objQuat: number[][] = [];
     const objPath = qpos.map((q) => {
       setQpos(q);
+      objQuat.push([xq[4 * b], xq[4 * b + 1], xq[4 * b + 2], xq[4 * b + 3]]);
       return [x[3 * b], x[3 * b + 1], x[3 * b + 2]];
     });
     setQpos(settled);
     const segments = segs.map((sg, k) => ({ label: sg.label, q: [], grip: 0, dur: ((segs[k + 1]?.start ?? qpos.length) - sg.start) / fps }));
     t.plan = { segments, duration: qpos.length / fps };
-    t.rec = { fps, qpos, seg, objPath, final: objPath[objPath.length - 1] };
+    t.rec = { fps, qpos, seg, objPath, objQuat, final: objPath[objPath.length - 1] };
     // Ghosts in stage 3: the object motion the pipeline carried (relative to the object's starting pose).
     const M: number[][][] | undefined = ex.record?.object_motion;
     if (M) {
@@ -485,7 +490,10 @@ export async function mountPlayground(root: HTMLElement, sceneId = 'pick/orange-
     playBtn.textContent = 'Replay';
     const t = task!;
     const tgt = t.entry.target;
-    if (t.rec && tgt && config.objects[tgt] && INSIDE[tgt]) {
+    if (t.rec && t.entry.check) {
+      const r = checkRotation(t.entry.check, t.rec.objPath, t.rec.objQuat, config.objects);
+      result.textContent = `${r.ok ? '✓' : '✗'} ${label(t.object)[0].toUpperCase()}${label(t.object).slice(1)}: ${r.text}.`;
+    } else if (t.rec && tgt && config.objects[tgt] && INSIDE[tgt]) {
       result.textContent = INSIDE[tgt](t.rec.final, config.objects[tgt])
         ? `✓ The ${label(t.object)} landed ${/plate/.test(tgt) ? 'on' : 'in'} the ${label(tgt)}.`
         : `✗ The ${label(t.object)} missed the ${label(tgt)}.`;

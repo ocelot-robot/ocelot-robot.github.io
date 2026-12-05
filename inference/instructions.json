@@ -609,5 +609,123 @@
       "object": "pink_block",
       "target": "white_plate"
     }
+  ],
+  "x-7855d65119d3/rot/released": [
+    {
+      "text": "rotate the banana by 90 degrees",
+      "object": "banana",
+      "check": {
+        "type": "yaw",
+        "deg": 90,
+        "tol": 30,
+        "period": 180
+      }
+    },
+    {
+      "text": "turn the banana around",
+      "object": "banana",
+      "check": {
+        "type": "yaw",
+        "deg": 180,
+        "tol": 45
+      }
+    },
+    {
+      "text": "rotate the pink block by 45 degrees",
+      "object": "pink_block",
+      "check": {
+        "type": "yaw",
+        "deg": 45,
+        "tol": 20,
+        "period": 90
+      }
+    },
+    {
+      "text": "rotate the blue box by 90 degrees",
+      "object": "blue_box",
+      "check": {
+        "type": "yaw",
+        "deg": 90,
+        "tol": 30,
+        "period": 180
+      }
+    },
+    {
+      "text": "turn the mug so its handle faces the robot",
+      "object": "blue_cup",
+      "check": {
+        "type": "face",
+        "dir": "robot"
+      }
+    },
+    {
+      "text": "pour the mug into the patterned bowl",
+      "object": "blue_cup",
+      "check": {
+        "type": "pour",
+        "target": "black_bowl",
+        "minTilt": 60,
+        "radius": 0.15
+      }
+    }
+  ],
+  "x-7855d65119d3/rot/grounding_c5": [
+    {
+      "text": "rotate the banana by 90 degrees",
+      "object": "banana",
+      "check": {
+        "type": "yaw",
+        "deg": 90,
+        "tol": 30,
+        "period": 180
+      }
+    },
+    {
+      "text": "turn the banana around",
+      "object": "banana",
+      "check": {
+        "type": "yaw",
+        "deg": 180,
+        "tol": 45
+      }
+    },
+    {
+      "text": "rotate the pink block by 45 degrees",
+      "object": "pink_block",
+      "check": {
+        "type": "yaw",
+        "deg": 45,
+        "tol": 20,
+        "period": 90
+      }
+    },
+    {
+      "text": "rotate the blue box by 90 degrees",
+      "object": "blue_box",
+      "check": {
+        "type": "yaw",
+        "deg": 90,
+        "tol": 30,
+        "period": 180
+      }
+    },
+    {
+      "text": "turn the mug so its handle faces the robot",
+      "object": "blue_cup",
+      "check": {
+        "type": "face",
+        "dir": "robot"
+      }
+    },
+    {
+      "text": "pour the mug into the patterned bowl",
+      "object": "blue_cup",
+      "check": {
+        "type": "pour",
+        "target": "black_bowl",
+        "minTilt": 60,
+        "radius": 0.15
+      }
+    }
   ]
 }
